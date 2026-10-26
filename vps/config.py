@@ -1,0 +1,65 @@
+"""Application configuration loaded from environment / .env via pydantic-settings."""
+from __future__ import annotations
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Blocks whose messages are mirrored into the vault. "tech" is TG-only.
+VAULT_BLOCKS = ("work", "personal", "resources")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # --- secrets / required ---
+    telegram_bot_token: str
+    api_token: str
+
+    # --- access control ---
+    owner_id: int
+    # 0 until known: the bot still answers /ids so you can look the values up.
+    group_id: int = 0
+
+    # --- forum topics (message_thread_id) ---
+    topic_work: int = 0
+    topic_personal: int = 0
+    topic_resources: int = 0
+    topic_tech: int = 0
+
+    # --- limits ---
+    # Bot API getFile refuses anything above 20 MB.
+    max_file_mb: int = 20
+    file_retry_interval_sec: int = 300
+
+    # --- api ---
+    api_host: str = "0.0.0.0"  # inside the container; compose publishes on 127.0.0.1 only
+    api_port: int = 8088
+
+    # --- storage ---
+    db_path: str = "data/bridge.db"
+    files_dir: str = "data/files"
+
+    @property
+    def topics(self) -> dict[str, int]:
+        return {
+            "work": self.topic_work,
+            "personal": self.topic_personal,
+            "resources": self.topic_resources,
+            "tech": self.topic_tech,
+        }
+
+    def block_for_thread(self, thread_id: int | None) -> str | None:
+        for block, tid in self.topics.items():
+            if tid and tid == thread_id:
+                return block
+        return None
+
+    @property
+    def max_file_bytes(self) -> int:
+        return self.max_file_mb * 1024 * 1024
+
+
+settings = Settings()  # type: ignore[call-arg]

@@ -1,0 +1,47 @@
+# Copy to config.toml (git-ignored) and fill in.
+
+# Absolute path to the Obsidian vault (the folder that contains .obsidian/).
+vault = "/Users/antonzotov/Obsidian/Vault"
+
+# VPS running the bridge container; reached with `ssh -L`, key auth only.
+ssh_host = "root@5.39.253.253"
+remote_port = 8088
+# Same value as API_TOKEN in the VPS .env.
+api_token = "change-me-long-random"
+# For local testing only: talk to this URL directly instead of opening a tunnel.
+# api_url = "http://127.0.0.1:8088"
+
+# Daily run: the first hourly launchd tick after this hour does the sync.
+run_after_hour = 7
+
+# Safety valve against mass re-sends (e.g. a plugin reformatting every note).
+max_push_per_run = 30
+
+# Wiki compilation via Claude Code (subscription, no API key).
+claude_bin = "/opt/homebrew/bin/claude"
+# claude_model = "sonnet"
+compile_timeout_sec = 900
+compile_batch = 40
+
+# Folders that are never sent to Telegram.
+exclude = ["Inbox", "Wiki", ".obsidian", ".trash", "Templates"]
+
+# One section per vault block. `folder`: your own notes → this TG topic.
+# `inbox`: raw posts from TG land here. `wiki`: compiled pages.
+[blocks.work]
+title = "Работа"
+folder = "Work"
+inbox = "Inbox/Work"
+wiki = "Wiki/Work"
+
+[blocks.personal]
+title = "Личное"
+folder = "Personal"
+inbox = "Inbox/Personal"
+wiki = "Wiki/Personal"
+
+[blocks.resources]
+title = "Ссылки и файлы"
+folder = "Resources"
+inbox = "Inbox/Resources"
+wiki = "Wiki/Resources"

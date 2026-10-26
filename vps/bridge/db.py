@@ -1,0 +1,186 @@
+"""SQLite-backed durable inbox.
+
+A row is the latest state of one Telegram message. ``version`` grows on every
+change (edit, late file download, /del); the Mac acknowledges a specific
+version, so an edit arriving mid-sync keeps the row pending.
+
+Table ``inbox``:
+  chat_id, msg_id (PK), group_key (album id or msg id), block, version,
+  delivered_version, md, files_json, created_at / edited_at (UTC ISO-8601),
+  deleted (0/1).
+files_json: [{"name", "file_id", "size", "status": ok|pending|too_big|failed}]
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+from typing import Any
+
+import aiosqlite
+
+_DB_PATH = "data/bridge.db"
+
+
+def configure(db_path: str) -> None:
+    """Set the database file location (call once at startup)."""
+    global _DB_PATH
+    _DB_PATH = db_path
+
+
+def now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+async def init_db() -> None:
+    Path(_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS inbox (
+                chat_id           INTEGER NOT NULL,
+                msg_id            INTEGER NOT NULL,
+                group_key         TEXT    NOT NULL,
+                block             TEXT    NOT NULL,
+                version           INTEGER NOT NULL DEFAULT 1,
+                delivered_version INTEGER NOT NULL DEFAULT 0,
+                md                TEXT    NOT NULL,
+                files_json        TEXT    NOT NULL DEFAULT '[]',
+                created_at        TEXT    NOT NULL,
+                edited_at         TEXT,
+                deleted           INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (chat_id, msg_id)
+            )
+            """
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS inbox_group ON inbox (chat_id, group_key)"
+        )
+        await db.commit()
+
+
+async def upsert(
+    *,
+    chat_id: int,
+    msg_id: int,
+    group_key: str,
+    block: str,
+    md: str,
+    files: list[dict[str, Any]],
+    created_at: str,
+    edited_at: str | None,
+) -> None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            """
+            INSERT INTO inbox (chat_id, msg_id, group_key, block, md, files_json,
+                               created_at, edited_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (chat_id, msg_id) DO UPDATE SET
+                md = excluded.md,
+                files_json = excluded.files_json,
+                edited_at = excluded.edited_at,
+                deleted = 0,
+                version = inbox.version + 1
+            """,
+            (chat_id, msg_id, group_key, block, md, json.dumps(files, ensure_ascii=False),
+             created_at, edited_at),
+        )
+        await db.commit()
+
+
+async def mark_deleted(chat_id: int, msg_id: int) -> bool:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        cur = await db.execute(
+            """
+            UPDATE inbox SET deleted = 1, md = '', version = version + 1, edited_at = ?
+            WHERE chat_id = ? AND msg_id = ? AND deleted = 0
+            """,
+            (now(), chat_id, msg_id),
+        )
+        await db.commit()
+        return cur.rowcount > 0
+
+
+async def set_files(chat_id: int, msg_id: int, files: list[dict[str, Any]]) -> None:
+    """Store new file statuses and bump the version so the Mac re-fetches the row."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            """
+            UPDATE inbox SET files_json = ?, version = version + 1
+            WHERE chat_id = ? AND msg_id = ?
+            """,
+            (json.dumps(files, ensure_ascii=False), chat_id, msg_id),
+        )
+        await db.commit()
+
+
+def _row(r: aiosqlite.Row) -> dict[str, Any]:
+    d = dict(r)
+    d["files"] = json.loads(d.pop("files_json"))
+    d["deleted"] = bool(d["deleted"])
+    return d
+
+
+async def pending(limit: int = 500) -> list[dict[str, Any]]:
+    """Rows not yet delivered, plus every sibling of their album.
+
+    The Mac writes one note per album, so it always needs the whole group to
+    rebuild that note idempotently.
+    """
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT * FROM inbox
+            WHERE (chat_id, group_key) IN (
+                SELECT chat_id, group_key FROM inbox
+                WHERE version > delivered_version
+                ORDER BY created_at LIMIT ?
+            )
+            ORDER BY created_at, msg_id
+            """,
+            (limit,),
+        ) as cur:
+            return [_row(r) for r in await cur.fetchall()]
+
+
+async def ack(items: list[tuple[int, int, int]]) -> list[tuple[int, int]]:
+    """Mark (chat_id, msg_id, version) delivered. Returns (chat_id, msg_id) that matched.
+
+    A row edited after the Mac fetched it has a higher version and stays pending.
+    """
+    done: list[tuple[int, int]] = []
+    async with aiosqlite.connect(_DB_PATH) as db:
+        for chat_id, msg_id, version in items:
+            cur = await db.execute(
+                """
+                UPDATE inbox SET delivered_version = version
+                WHERE chat_id = ? AND msg_id = ? AND version = ?
+                """,
+                (chat_id, msg_id, version),
+            )
+            if cur.rowcount:
+                done.append((chat_id, msg_id))
+        await db.commit()
+    return done
+
+
+async def with_unfinished_files() -> list[dict[str, Any]]:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM inbox WHERE deleted = 0 AND files_json LIKE '%\"pending\"%'"
+        ) as cur:
+            return [_row(r) for r in await cur.fetchall()]
+
+
+async def stats() -> dict[str, int]:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute(
+            "SELECT COUNT(*), SUM(version > delivered_version) FROM inbox"
+        ) as cur:
+            row = await cur.fetchone()
+    total, waiting = row if row else (0, 0)
+    return {"total": total or 0, "pending": waiting or 0}

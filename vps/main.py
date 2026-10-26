@@ -1,0 +1,61 @@
+"""Entrypoint: aiogram long-polling + localhost API + file-retry loop in one loop."""
+from __future__ import annotations
+
+import asyncio
+
+import structlog
+from aiogram import Bot, Dispatcher
+from aiohttp import web
+
+import logging_setup
+from bridge import db
+from bridge.api import build_app
+from bridge.handlers import retry_files_once, router
+from config import settings
+
+log = structlog.get_logger(__name__)
+
+
+async def _file_retry_loop(bot: Bot) -> None:
+    while True:
+        await asyncio.sleep(settings.file_retry_interval_sec)
+        try:
+            fixed = await retry_files_once(bot)
+            if fixed:
+                log.info("files_recovered", rows=fixed)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("file_retry_failed", error=str(exc))
+
+
+async def main() -> None:
+    logging_setup.configure()
+    db.configure(settings.db_path)
+    await db.init_db()
+
+    bot = Bot(token=settings.telegram_bot_token)
+    runner = web.AppRunner(build_app(bot))
+    await runner.setup()
+    await web.TCPSite(runner, settings.api_host, settings.api_port).start()
+    retry_task = asyncio.create_task(_file_retry_loop(bot))
+
+    dp = Dispatcher()
+    dp.include_router(router)
+
+    log.info("starting", group=settings.group_id, topics=settings.topics)
+    try:
+        # Never drop pending updates: messages sent while we were down must be stored.
+        await bot.delete_webhook(drop_pending_updates=False)
+        await dp.start_polling(
+            bot,
+            handle_as_tasks=False,
+            allowed_updates=["message", "edited_message"],
+        )
+    finally:
+        retry_task.cancel()
+        await runner.cleanup()
+        await bot.session.close()
+        log.info("stopped")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

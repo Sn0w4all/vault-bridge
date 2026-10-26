@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hourly tick + at login; sync.py --if-due turns it into "once a day, first time
+  the Mac is awake after run_after_hour". Install: see README.
+  __DIR__ is replaced by the absolute path of project_3/mac at install time.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.vault-bridge.sync</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/uv</string>
+        <string>run</string>
+        <string>--project</string>
+        <string>__DIR__</string>
+        <string>python</string>
+        <string>__DIR__/sync.py</string>
+        <string>--if-due</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__DIR__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>StandardOutPath</key>
+    <string>/tmp/vault-bridge.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/vault-bridge.err.log</string>
+</dict>
+</plist>

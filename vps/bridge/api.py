@@ -1,0 +1,131 @@
+"""Localhost HTTP API used by the Mac sync (reached through an SSH tunnel).
+
+All routes require ``Authorization: Bearer <API_TOKEN>``.
+  GET  /health
+  GET  /pending                 → {"records": [...]}
+  GET  /files/{name}            → raw file
+  POST /ack    {"items": [{"chat_id", "msg_id", "version"}]} → {"acked": n}
+  POST /send   {"block", "html"} → {"msg_id"}
+  POST /edit   {"msg_id", "html"} → {"ok": true} | 404 if gone from Telegram
+  POST /delete {"msg_id"}       → {"ok": true}
+  POST /notify {"text"}         → {"msg_id"}   (tech topic, plain text)
+"""
+from __future__ import annotations
+
+import asyncio
+import hmac
+from pathlib import Path
+
+import structlog
+from aiogram import Bot
+from aiohttp import web
+
+from bridge import db, tg
+from bridge.handlers import message_link
+from config import settings
+
+log = structlog.get_logger(__name__)
+
+IN_VAULT = "👌"
+_BOT = web.AppKey("bot", Bot)
+_BG: set[asyncio.Task[None]] = set()
+
+
+@web.middleware
+async def _auth(request: web.Request, handler):  # type: ignore[no-untyped-def]
+    given = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if not hmac.compare_digest(given.encode(), settings.api_token.encode()):
+        raise web.HTTPUnauthorized()
+    return await handler(request)
+
+
+async def health(_: web.Request) -> web.Response:
+    return web.json_response({"ok": True, **(await db.stats())})
+
+
+async def pending(_: web.Request) -> web.Response:
+    records = await db.pending()
+    for r in records:
+        r["link"] = message_link(r["chat_id"], r["msg_id"])
+        for f in r["files"]:
+            f.pop("file_id", None)
+    return web.json_response({"records": records})
+
+
+async def files(request: web.Request) -> web.StreamResponse:
+    name = Path(request.match_info["name"]).name
+    path = Path(settings.files_dir) / name
+    if not path.is_file():
+        raise web.HTTPNotFound()
+    return web.FileResponse(path)
+
+
+async def _react_all(bot: Bot, done: list[tuple[int, int]]) -> None:
+    for chat_id, msg_id in done:
+        await tg.react(bot, chat_id, msg_id, IN_VAULT)
+        await asyncio.sleep(0.3)
+
+
+async def ack(request: web.Request) -> web.Response:
+    body = await request.json()
+    items = [(int(i["chat_id"]), int(i["msg_id"]), int(i["version"])) for i in body["items"]]
+    done = await db.ack(items)
+    # Receipts are cosmetic: answer the Mac now, react in the background.
+    task = asyncio.create_task(_react_all(request.app[_BOT], done))
+    _BG.add(task)
+    task.add_done_callback(_BG.discard)
+    return web.json_response({"acked": len(done)})
+
+
+async def send(request: web.Request) -> web.Response:
+    body = await request.json()
+    thread = settings.topics.get(body["block"])
+    if not thread:
+        raise web.HTTPBadRequest(text=f"unknown block {body['block']!r}")
+    msg_id = await tg.send_html(request.app[_BOT], settings.group_id, thread, body["html"])
+    return web.json_response({"msg_id": msg_id})
+
+
+async def edit(request: web.Request) -> web.Response:
+    body = await request.json()
+    try:
+        await tg.edit_html(request.app[_BOT], settings.group_id, int(body["msg_id"]), body["html"])
+    except tg.NotFound:
+        raise web.HTTPNotFound() from None
+    return web.json_response({"ok": True})
+
+
+async def delete(request: web.Request) -> web.Response:
+    body = await request.json()
+    await tg.delete(request.app[_BOT], settings.group_id, int(body["msg_id"]))
+    return web.json_response({"ok": True})
+
+
+async def notify(request: web.Request) -> web.Response:
+    body = await request.json()
+    bot = request.app[_BOT]
+    text = str(body["text"])[:4000]
+    msg = await tg.retry_flood(
+        lambda: bot.send_message(
+            chat_id=settings.group_id, message_thread_id=settings.topic_tech, text=text
+        )
+    )
+    return web.json_response({"msg_id": msg.message_id})
+
+
+def build_app(bot: Bot) -> web.Application:
+    app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
+    app[_BOT] = bot
+    app.add_routes(
+        [
+            web.get("/health", health),
+            web.get("/pending", pending),
+            web.get("/files/{name}", files),
+            web.post("/ack", ack),
+            web.post("/send", send),
+            web.post("/edit", edit),
+            web.post("/delete", delete),
+            web.post("/notify", notify),
+        ]
+    )
+    return app

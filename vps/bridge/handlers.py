@@ -1,0 +1,221 @@
+"""Telegram side: store owner's posts from vault topics into the durable inbox.
+
+Polling runs with handle_as_tasks=False, so the update offset only advances
+after a handler returns: a crash mid-handler means Telegram redelivers.
+Order inside a handler: download files → write row → react ✍.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import structlog
+from aiogram import Bot, Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from bridge import db, tg
+from bridge.md_render import Entity, entities_to_md, forward_line
+from config import VAULT_BLOCKS, settings
+
+log = structlog.get_logger(__name__)
+router = Router()
+
+RECEIVED = "✍"
+_UNSAFE = re.compile(r"[^\w.\- ]+")
+
+
+def message_link(chat_id: int, msg_id: int) -> str:
+    internal = str(chat_id).removeprefix("-100")
+    return f"https://t.me/c/{internal}/{msg_id}"
+
+
+def safe_name(msg_id: int, name: str) -> str:
+    base = Path(name).name.strip() or "file"
+    return f"{msg_id}_{_UNSAFE.sub('_', base)[:120]}"
+
+
+def _entities(raw: list[Any] | None) -> list[Entity]:
+    return [
+        Entity(type=e.type, offset=e.offset, length=e.length, url=e.url, language=e.language)
+        for e in raw or []
+    ]
+
+
+def _origin_name(message: Message) -> str | None:
+    o = message.forward_origin
+    if o is None:
+        return None
+    for attr in ("sender_user", "sender_chat", "chat"):
+        obj = getattr(o, attr, None)
+        if obj is not None:
+            return getattr(obj, "full_name", None) or getattr(obj, "title", None)
+    return getattr(o, "sender_user_name", None)
+
+
+def render_md(message: Message) -> str:
+    body = entities_to_md(message.text or "", _entities(message.entities)) or entities_to_md(
+        message.caption or "", _entities(message.caption_entities)
+    )
+    if message.location:
+        lat, lon = message.location.latitude, message.location.longitude
+        body += f"\n📍 [{lat:.5f}, {lon:.5f}](https://maps.google.com/?q={lat},{lon})"
+    if message.contact:
+        c = message.contact
+        body += f"\n👤 {c.first_name} {c.last_name or ''} {c.phone_number}".rstrip()
+    return forward_line(_origin_name(message)) + body.strip()
+
+
+def collect_files(message: Message) -> list[dict[str, Any]]:
+    """Attachments as file records; status is resolved by the downloader."""
+    mid = message.message_id
+    found: list[tuple[str, str, int | None]] = []  # (file_id, name, size)
+    if message.photo:
+        p = message.photo[-1]
+        found.append((p.file_id, f"photo_{p.file_unique_id}.jpg", p.file_size))
+    if message.document:
+        d = message.document
+        found.append((d.file_id, d.file_name or f"doc_{d.file_unique_id}", d.file_size))
+    if message.video:
+        v = message.video
+        found.append((v.file_id, v.file_name or f"video_{v.file_unique_id}.mp4", v.file_size))
+    if message.audio:
+        a = message.audio
+        found.append((a.file_id, a.file_name or f"audio_{a.file_unique_id}.mp3", a.file_size))
+    if message.voice:
+        v = message.voice
+        found.append((v.file_id, f"voice_{v.file_unique_id}.ogg", v.file_size))
+    if message.video_note:
+        v = message.video_note
+        found.append((v.file_id, f"circle_{v.file_unique_id}.mp4", v.file_size))
+    if message.animation and not message.document:
+        a = message.animation
+        found.append((a.file_id, a.file_name or f"gif_{a.file_unique_id}.mp4", a.file_size))
+
+    files = []
+    for file_id, name, size in found:
+        too_big = size is not None and size > settings.max_file_bytes
+        files.append(
+            {
+                "name": safe_name(mid, name),
+                "file_id": file_id,
+                "size": size,
+                "status": "too_big" if too_big else "pending",
+            }
+        )
+    return files
+
+
+async def download_pending(bot: Bot, files: list[dict[str, Any]]) -> bool:
+    """Download every 'pending' file in place. Returns True if any status changed."""
+    changed = False
+    root = Path(settings.files_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        if f["status"] != "pending":
+            continue
+        dest = root / f["name"]
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        try:
+            await tg.retry_flood(lambda: bot.download(f["file_id"], destination=tmp))
+            tmp.replace(dest)
+            f["status"] = "ok"
+            changed = True
+        except Exception as exc:  # noqa: BLE001 — retried by the background loop
+            tmp.unlink(missing_ok=True)
+            log.warning("download_failed", name=f["name"], error=str(exc))
+    return changed
+
+
+def _vault_block(message: Message) -> str | None:
+    if message.chat.id != settings.group_id:
+        return None
+    if not message.from_user or message.from_user.id != settings.owner_id:
+        return None
+    block = settings.block_for_thread(message.message_thread_id)
+    return block if block in VAULT_BLOCKS else None
+
+
+@router.message(Command("ids"))
+async def cmd_ids(message: Message) -> None:
+    if not message.from_user or message.from_user.id != settings.owner_id:
+        return
+    await message.reply(
+        f"chat_id: <code>{message.chat.id}</code>\n"
+        f"message_thread_id: <code>{message.message_thread_id}</code>",
+        parse_mode="HTML",
+    )
+
+
+@router.message(Command("del"))
+async def cmd_del(message: Message, bot: Bot) -> None:
+    """Reply /del to a stored post: drop it from TG and mark deleted for the vault."""
+    if _vault_block(message) is None:
+        return
+    target = message.reply_to_message
+    # In forum topics a plain message "replies" to the topic-creation service message.
+    if target is None or target.message_id == message.message_thread_id:
+        await message.reply("Ответь /del на сообщение, которое нужно удалить.")
+        return
+    marked = await db.mark_deleted(message.chat.id, target.message_id)
+    await tg.delete(bot, message.chat.id, target.message_id)
+    await tg.delete(bot, message.chat.id, message.message_id)
+    log.info("deleted", msg_id=target.message_id, was_stored=marked)
+
+
+@router.message(Command("status"))
+async def cmd_status(message: Message) -> None:
+    if not message.from_user or message.from_user.id != settings.owner_id:
+        return
+    s = await db.stats()
+    await message.reply(f"В очереди: {s['pending']} · всего сообщений: {s['total']}")
+
+
+async def _store(message: Message, bot: Bot) -> None:
+    block = _vault_block(message)
+    if block is None:
+        return
+    if (message.text or "").startswith("/"):
+        return
+    md = render_md(message)
+    files = collect_files(message)
+    if not md and not files:
+        return  # service messages, stickers, polls
+    await download_pending(bot, files)
+    created = message.date.isoformat(timespec="seconds")
+    edited = message.edit_date.isoformat(timespec="seconds") if message.edit_date else None
+    await db.upsert(
+        chat_id=message.chat.id,
+        msg_id=message.message_id,
+        group_key=message.media_group_id or str(message.message_id),
+        block=block,
+        md=md,
+        files=files,
+        created_at=created,
+        edited_at=edited,
+    )
+    log.info("stored", block=block, msg_id=message.message_id, files=len(files))
+    if message.edit_date is None:
+        await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+
+
+@router.message()
+async def on_message(message: Message, bot: Bot) -> None:
+    await _store(message, bot)
+
+
+@router.edited_message()
+async def on_edited(message: Message, bot: Bot) -> None:
+    await _store(message, bot)
+
+
+async def retry_files_once(bot: Bot) -> int:
+    """Re-download files that failed earlier. Returns number of rows fixed."""
+    fixed = 0
+    for row in await db.with_unfinished_files():
+        files = row["files"]
+        if await download_pending(bot, files):
+            await db.set_files(row["chat_id"], row["msg_id"], files)
+            fixed += 1
+    return fixed

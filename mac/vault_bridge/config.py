@@ -27,6 +27,7 @@ class Config:
     max_push_per_run: int = 30
     claude_bin: str = "claude"
     claude_model: str | None = None
+    claude_oauth_token: str | None = None
     compile_timeout_sec: int = 900
     compile_batch: int = 40
     exclude: tuple[str, ...] = field(default=("Inbox", "Wiki", ".obsidian", ".trash", "Templates"))

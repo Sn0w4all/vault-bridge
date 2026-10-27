@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 import subprocess
 import tarfile
 from dataclasses import dataclass, field
@@ -79,8 +80,13 @@ def run_claude(cfg: Config, prompt: str) -> None:
     ]
     if cfg.claude_model:
         cmd += ["--model", cfg.claude_model]
+    env = dict(os.environ)
+    if cfg.claude_oauth_token:
+        # Long-lived token from `claude setup-token`; survives where the browser login expires.
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg.claude_oauth_token
     proc = subprocess.run(
-        cmd, cwd=cfg.vault, capture_output=True, text=True, timeout=cfg.compile_timeout_sec
+        cmd, cwd=cfg.vault, capture_output=True, text=True,
+        timeout=cfg.compile_timeout_sec, env=env,
     )
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip()[-500:] or f"exit {proc.returncode}")

@@ -1,4 +1,5 @@
 import datetime as dt
+from dataclasses import replace
 
 import sync
 from vault_bridge import compile as comp
@@ -44,6 +45,27 @@ def test_compile_failure_keeps_notes_pending(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(comp, "run_claude", boom)
     r = compile_all(cfg, tmp_path / "bk").blocks["work"]
     assert r.error and r.remaining == 1
+
+
+def test_run_claude_passes_oauth_token(cfg, monkeypatch):
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["env"] = kw["env"]
+
+        class P:
+            returncode, stdout, stderr = 0, "ok", ""
+
+        return P()
+
+    monkeypatch.setattr(comp.subprocess, "run", fake_run)
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+
+    comp.run_claude(cfg, "p")
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in seen["env"]
+
+    comp.run_claude(replace(cfg, claude_oauth_token="tok"), "p")
+    assert seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
 
 
 def test_is_due(state):

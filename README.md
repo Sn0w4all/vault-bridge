@@ -64,6 +64,8 @@ uv run python sync.py --once            # первый полный прогон
 
 Нужно, чтобы `ssh root@5.39.253.253` проходил по ключу без пароля, а Claude Code был залогинен (`claude` в терминале).
 
+Если вход через браузер истекает и сборка вики падает с `OAuth session expired`, получите долгоживущий токен командой `claude setup-token` и впишите его в `mac/config.toml`: `claude_oauth_token = "..."`. Синк передаст его `claude` через `CLAUDE_CODE_OAUTH_TOKEN`. Файл должен быть закрыт (`chmod 600`, он в `.gitignore`).
+
 ### 5. Расписание (launchd)
 ```bash
 sed "s|__DIR__|$PWD|g" launchd/com.vault-bridge.sync.plist > ~/Library/LaunchAgents/com.vault-bridge.sync.plist

@@ -20,6 +20,9 @@ max_push_per_run = 30
 # Wiki compilation via Claude Code (subscription, no API key).
 claude_bin = "/opt/homebrew/bin/claude"
 # claude_model = "sonnet"
+# Long-lived token from `claude setup-token`. Optional: use it when the browser login
+# expires in background runs. Keep config.toml private (chmod 600, git-ignored).
+# claude_oauth_token = "sk-ant-oat01-..."
 compile_timeout_sec = 900
 compile_batch = 40
 

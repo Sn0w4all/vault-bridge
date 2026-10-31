@@ -11,4 +11,7 @@ os.environ.update(
     TOPIC_RESOURCES="4",
     TOPIC_TECH="5",
     TOPIC_REMINDERS="6",
+    ANTHROPIC_API_KEY="test-key",
+    GOOGLE_CALENDAR_ID="cal@test",
+    GOOGLE_SA_FILE="/nonexistent/sa.json",
 )

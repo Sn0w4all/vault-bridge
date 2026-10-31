@@ -1,0 +1,108 @@
+"""Reminder text → structured fields, via one forced tool call to Claude Haiku.
+
+`dateparser` failed 3 of 5 real dictated phrases (lost the time, took "полтора часа" for a
+duration from now, ignored "вечером"), so the model does the reading and plain code
+validates the result (see reminders.parse_result).
+"""
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import aiohttp
+
+from config import settings
+
+API_URL = "https://api.anthropic.com/v1/messages"
+WEEKDAYS = ("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
+
+SYSTEM = """Ты разбираешь короткие заметки-напоминания на русском и вызываешь save_reminder.
+Текст может быть расшифровкой голоса: в нём бывают ошибки распознавания, числа словами
+(«девять сорок» = 09:40, «в половине одиннадцатого» = 10:30) и слова-паразиты. Исправляй
+очевидные ошибки по смыслу.
+
+Правила:
+- title: короткая суть без даты и времени («Шиномонтаж», «Созвон с Ивановым»), с заглавной
+  буквы, до 80 символов. Слова «напомни», «добавь напоминание» в title не включай.
+- date и time местные (часовой пояс указан в сообщении). «В понедельник» — ближайший будущий
+  понедельник (если сегодня понедельник и время ещё впереди — сегодня). Дата без года —
+  ближайшая будущая. «Через 2 часа» считай от текущего времени.
+- Время суток без часов: утро и «с утра» 09:00, «в обед» и «днём» 13:00, вечер 19:00, ночь 23:00.
+- Часы без уточнения: 1–7 считай дневными (в три = 15:00), 8–11 утренними (в девять = 09:00),
+  12 = 12:00.
+- Если времени нет совсем, time = null (событие на весь день).
+- duration_min только если названа («на полтора часа» = 90), иначе null.
+- assumption: только если домыслил существенное (время суток, час, год), не больше 6 слов
+  («принял 15:00»). Не пересказывай текст и очевидное («ближайший понедельник» не нужно).
+  Иначе null.
+- clarification: если дату определить нельзя (нет ни даты, ни дня недели, ни «завтра»,
+  «через…») или текст противоречив, задай пользователю один короткий вопрос, а date и time
+  оставь null. Никогда не выдумывай дату."""
+
+TOOL: dict[str, Any] = {
+    "name": "save_reminder",
+    "description": "Сохранить разобранное напоминание.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "date": {"type": ["string", "null"], "description": "YYYY-MM-DD, местная дата"},
+            "time": {"type": ["string", "null"], "description": "HH:MM, 24 ч, местное время"},
+            "duration_min": {"type": ["integer", "null"]},
+            "assumption": {"type": ["string", "null"]},
+            "clarification": {"type": ["string", "null"]},
+        },
+        "required": ["title", "date", "time", "duration_min", "assumption", "clarification"],
+    },
+}
+
+
+class LlmError(Exception):
+    """`permanent` = retrying will not help (bad key, bad request)."""
+
+    def __init__(self, message: str, permanent: bool = False) -> None:
+        super().__init__(message)
+        self.permanent = permanent
+
+
+def now_local() -> dt.datetime:
+    return dt.datetime.now(ZoneInfo(settings.tz))
+
+
+async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str, Any]:
+    now = now or now_local()
+    context = (
+        f"Сейчас: {now:%Y-%m-%d}, {WEEKDAYS[now.weekday()]}, {now:%H:%M} ({settings.tz}).\n"
+        f"Текст: {text}"
+    )
+    body = {
+        "model": settings.llm_model,
+        "max_tokens": 400,
+        "system": SYSTEM,
+        "tools": [TOOL],
+        "tool_choice": {"type": "tool", "name": TOOL["name"]},
+        "messages": [{"role": "user", "content": context}],
+    }
+    headers = {
+        "x-api-key": settings.anthropic_api_key,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+    }
+    try:
+        # trust_env: honour HTTPS_PROXY where one is configured (the dev Mac needs it).
+        async with aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=30), trust_env=True
+        ) as session:
+            async with session.post(API_URL, json=body, headers=headers) as resp:
+                data = await resp.json(content_type=None)
+                if resp.status != 200:
+                    detail = (data.get("error") or {}).get("message", "") if isinstance(data, dict) else ""
+                    permanent = resp.status in (400, 401, 403, 404)
+                    raise LlmError(f"anthropic {resp.status}: {detail}", permanent)
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        raise LlmError(f"anthropic unreachable: {exc!r}") from exc
+    for block in data.get("content", []):
+        if block.get("type") == "tool_use" and block.get("name") == TOOL["name"]:
+            return dict(block["input"])
+    raise LlmError("anthropic returned no tool call")

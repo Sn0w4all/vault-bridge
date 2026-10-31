@@ -58,6 +58,26 @@ async def init_db() -> None:
         await db.execute(
             "CREATE INDEX IF NOT EXISTS inbox_group ON inbox (chat_id, group_key)"
         )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reminders (
+                chat_id      INTEGER NOT NULL,
+                msg_id       INTEGER NOT NULL,
+                text         TEXT    NOT NULL,
+                voice        INTEGER NOT NULL DEFAULT 0,
+                status       TEXT    NOT NULL,
+                event_id     TEXT,
+                title        TEXT,
+                summary      TEXT,
+                reply_msg_id INTEGER,
+                attempts     INTEGER NOT NULL DEFAULT 0,
+                last_error   TEXT,
+                created_at   TEXT    NOT NULL,
+                updated_at   TEXT    NOT NULL,
+                PRIMARY KEY (chat_id, msg_id)
+            )
+            """
+        )
         await db.commit()
 
 
@@ -224,3 +244,79 @@ async def stats() -> dict[str, int]:
             row = await cur.fetchone()
     total, waiting = row if row else (0, 0)
     return {"total": total or 0, "pending": waiting or 0}
+
+
+# --- reminders (topic → Google Calendar) ------------------------------------------------
+# status: new | retry (transient failure) | done | needs_info (asked the user) | failed | deleted
+_REMINDER_COLS = {"text", "voice", "status", "event_id", "title", "summary",
+                  "reply_msg_id", "attempts", "last_error"}
+
+
+def _reminder(r: aiosqlite.Row | None) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    d = dict(r)
+    d["voice"] = bool(d["voice"])
+    return d
+
+
+async def reminder_upsert(chat_id: int, msg_id: int, text: str, voice: bool) -> dict[str, Any]:
+    """Create or reset a reminder; an edit keeps event_id/reply_msg_id so both get updated."""
+    ts = now()
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            """
+            INSERT INTO reminders (chat_id, msg_id, text, voice, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'new', ?, ?)
+            ON CONFLICT (chat_id, msg_id) DO UPDATE SET
+                text = excluded.text, voice = excluded.voice, status = 'new',
+                attempts = 0, last_error = NULL, updated_at = excluded.updated_at
+            """,
+            (chat_id, msg_id, text, int(voice), ts, ts),
+        )
+        await db.commit()
+    row = await reminder_get(chat_id, msg_id)
+    assert row is not None
+    return row
+
+
+async def reminder_get(chat_id: int, msg_id: int) -> dict[str, Any] | None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM reminders WHERE chat_id = ? AND msg_id = ?", (chat_id, msg_id)
+        ) as cur:
+            return _reminder(await cur.fetchone())
+
+
+async def reminder_by_reply(chat_id: int, reply_msg_id: int) -> dict[str, Any] | None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM reminders WHERE chat_id = ? AND reply_msg_id = ?",
+            (chat_id, reply_msg_id),
+        ) as cur:
+            return _reminder(await cur.fetchone())
+
+
+async def reminder_update(chat_id: int, msg_id: int, **fields: Any) -> None:
+    bad = set(fields) - _REMINDER_COLS
+    if bad:
+        raise ValueError(f"unknown reminder columns: {sorted(bad)}")
+    sets = ", ".join(f"{k} = ?" for k in fields) + ", updated_at = ?"
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            f"UPDATE reminders SET {sets} WHERE chat_id = ? AND msg_id = ?",
+            (*fields.values(), now(), chat_id, msg_id),
+        )
+        await db.commit()
+
+
+async def reminders_unfinished() -> list[dict[str, Any]]:
+    """Rows a crash or a transient failure left in 'new' or 'retry'."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM reminders WHERE status IN ('new', 'retry') ORDER BY created_at"
+        ) as cur:
+            return [r for r in (_reminder(x) for x in await cur.fetchall()) if r]

@@ -12,6 +12,7 @@ services:
       - "127.0.0.1:8088:8088"
     volumes:
       - bridge-data:/app/data
+      - ./secrets/google-sa.json:/run/secrets/google-sa.json:ro
     logging:
       driver: json-file
       options:

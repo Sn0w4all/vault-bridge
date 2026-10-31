@@ -39,6 +39,24 @@ class Settings(BaseSettings):
     # Also post the text as a reply under the voice message.
     show_transcript: bool = True
 
+    # --- reminders → Google Calendar ---
+    # Haiku turns "в пятницу в половине одиннадцатого…" into date/time/title.
+    anthropic_api_key: str = ""
+    llm_model: str = "claude-haiku-5-5"
+    tz: str = "Europe/Moscow"
+    google_calendar_id: str = ""
+    # Service-account JSON, mounted read-only by docker-compose.
+    google_sa_file: str = ""
+    default_duration_min: int = 30
+    popup_minutes: int = 10
+
+    @property
+    def reminders_ready(self) -> bool:
+        return bool(
+            self.topic_reminders and self.anthropic_api_key
+            and self.google_calendar_id and self.google_sa_file
+        )
+
     # --- limits ---
     # Bot API getFile refuses anything above 20 MB.
     max_file_mb: int = 20

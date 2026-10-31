@@ -8,6 +8,9 @@ dependencies = [
     "aiosqlite>=0.20",
     "pydantic-settings>=2.6",
     "structlog>=24.4",
+    "google-auth>=2.30",
+    "requests>=2.32",
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

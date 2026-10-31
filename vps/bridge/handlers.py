@@ -17,7 +17,7 @@ from aiogram import Bot, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from bridge import db, stt, tg
+from bridge import db, reminders, stt, tg
 from bridge.md_render import Entity, entities_to_md, forward_line
 from config import VAULT_BLOCKS, settings
 
@@ -153,6 +153,9 @@ async def cmd_ids(message: Message) -> None:
 @router.message(Command("del"))
 async def cmd_del(message: Message, bot: Bot) -> None:
     """Reply /del to a stored post: drop it from TG and mark deleted for the vault."""
+    if _in_reminders_topic(message):
+        await reminders.remove(bot, message)
+        return
     if _vault_block(message) is None:
         return
     target = message.reply_to_message
@@ -232,36 +235,70 @@ def _in_reminders_topic(message: Message) -> bool:
     )
 
 
+def _reply_target(message: Message) -> int | None:
+    """The message this one answers, ignoring the forum's implicit topic-start reply."""
+    target = message.reply_to_message
+    if target is None or target.message_id == message.message_thread_id:
+        return None
+    return target.message_id
+
+
 async def _reminder_voice(message: Message, bot: Bot) -> None:
-    """Voice in the reminders topic: transcribe and answer in place; nothing is stored."""
+    """Voice in the reminders topic: transcribe, then treat the text like a typed reminder."""
     speech = [
         f for f in collect_files(message)
         if f["status"] == "pending" and stt.SPEECH_NAME.search(f["name"])
     ]
     if not speech or not settings.stt_url:
         return
+    chat_id, msg_id, thread = message.chat.id, message.message_id, message.message_thread_id or 0
     await download_pending(bot, speech)
-    await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+    await tg.react(bot, chat_id, msg_id, RECEIVED)
     for f in speech:
         if f["status"] != "ok":
             continue
         try:
-            text = await stt.transcribe(f["name"])
+            text = (await stt.transcribe(f["name"])).strip()
         except Exception as exc:  # noqa: BLE001
-            log.warning("reminder_stt_failed", msg_id=message.message_id, error=repr(exc))
-            text = "не удалось расшифровать, попробуй ещё раз"
+            log.warning("reminder_stt_failed", msg_id=msg_id, error=repr(exc))
+            await stt.send_reply(bot, chat_id, thread, msg_id, "не удалось расшифровать, попробуй ещё раз")
+            continue
         finally:
             (Path(settings.files_dir) / f["name"]).unlink(missing_ok=True)
-        await stt.send_reply(
-            bot, message.chat.id, message.message_thread_id or 0, message.message_id,
-            text or "(речь не распознана)",
-        )
+        if not text:
+            await stt.send_reply(bot, chat_id, thread, msg_id, "(речь не распознана)")
+        elif settings.reminders_ready:
+            await reminders.submit(
+                bot, chat_id, msg_id, text, voice=True, reply_to=_reply_target(message)
+            )
+        else:
+            await stt.send_reply(bot, chat_id, thread, msg_id, text)
+
+
+async def _reminder_text(message: Message, bot: Bot) -> None:
+    text = (message.text or message.caption or "").strip()
+    if not text or text.startswith("/") or not settings.reminders_ready:
+        return
+    edited = message.edit_date is not None
+    if not edited:
+        await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+    await reminders.submit(
+        bot, message.chat.id, message.message_id, text, voice=False,
+        reply_to=None if edited else _reply_target(message),
+    )
+
+
+async def _reminder_message(message: Message, bot: Bot) -> None:
+    if message.voice or message.audio or message.video_note:
+        await _reminder_voice(message, bot)
+    else:
+        await _reminder_text(message, bot)
 
 
 @router.message()
 async def on_message(message: Message, bot: Bot) -> None:
     if _in_reminders_topic(message):
-        _spawn(_reminder_voice(message, bot))
+        _spawn(_reminder_message(message, bot))
         return
     await _store(message, bot)
 
@@ -269,6 +306,7 @@ async def on_message(message: Message, bot: Bot) -> None:
 @router.edited_message()
 async def on_edited(message: Message, bot: Bot) -> None:
     if _in_reminders_topic(message):
+        _spawn(_reminder_text(message, bot))
         return
     await _store(message, bot)
 

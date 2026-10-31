@@ -28,11 +28,6 @@ RECEIVED = "✍"
 _UNSAFE = re.compile(r"[^\w.\- ]+")
 
 
-def message_link(chat_id: int, msg_id: int) -> str:
-    internal = str(chat_id).removeprefix("-100")
-    return f"https://t.me/c/{internal}/{msg_id}"
-
-
 def safe_name(msg_id: int, name: str) -> str:
     base = Path(name).name.strip() or "file"
     return f"{msg_id}_{_UNSAFE.sub('_', base)[:120]}"

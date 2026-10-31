@@ -30,6 +30,7 @@ MAX_ATTEMPTS = 8
 # An all-day event "starts" at 00:00, so 900 min before = 09:00 the previous day.
 ALL_DAY_POPUP_MIN = 900
 MAX_DAYS_AHEAD = 730
+GENERIC_TITLES = {"напоминание", "напомнить", "напомни", "reminder"}
 
 _lock = asyncio.Lock()
 
@@ -65,7 +66,7 @@ def parse_result(raw: dict[str, Any], now: dt.datetime) -> Parsed:
         day = dt.date.fromisoformat(str(raw.get("date")))
     except ValueError:
         raise Clarify("На какую дату поставить напоминание?") from None
-    if not title:
+    if not title or title.lower() in GENERIC_TITLES:
         raise Clarify("О чём напомнить?")
 
     start = None
@@ -118,10 +119,6 @@ def build_event(p: Parsed, text: str, link: str) -> dict[str, Any]:
         "end": end_f,
         "reminders": {"useDefault": False, "overrides": [{"method": "popup", "minutes": minutes}]},
     }
-
-
-def _link(chat_id: int, msg_id: int) -> str:
-    return f"https://t.me/c/{str(chat_id).removeprefix('-100')}/{msg_id}"
 
 
 async def _send_or_edit(bot: Bot, row: dict[str, Any], text: str) -> int | None:
@@ -204,7 +201,7 @@ async def process(bot: Bot, chat_id: int, msg_id: int) -> None:
         eid = row["event_id"] or gcal.event_id(chat_id, msg_id)
         try:
             await gcal.get_calendar().upsert(
-                eid, build_event(parsed, row["text"], _link(chat_id, msg_id))
+                eid, build_event(parsed, row["text"], tg.message_link(chat_id, msg_id))
             )
         except gcal.CalendarError as exc:
             await _failed(bot, row, exc, exc.permanent)

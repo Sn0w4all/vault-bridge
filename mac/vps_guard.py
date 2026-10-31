@@ -1,0 +1,194 @@
+"""Hourly watch over the VPS, run from the Mac by launchd; independent of sync.py.
+
+A dead server cannot report itself, so this check lives elsewhere. It alerts once when
+something breaks and once when it recovers, through a macOS notification and the "Тех"
+topic (the Mac talks to Telegram directly, so this works while the VPS is down). Once a
+day it also pulls a copy of what a rebuild needs: inbox DB, .env, Google key.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+from typing import Any
+
+HOST = "root@5.39.253.253"
+REMOTE = "/opt/vault-bridge"
+HOME = Path.home() / ".vault-bridge"
+BACKUPS = HOME / "vps-backups"
+STATE = HOME / "guard.json"
+ENV_FILE = Path(__file__).resolve().parent.parent / "vps" / ".env"
+
+KEEP = 14
+MIN_FREE_MB = 1024
+# One failed hourly check may just be a Mac that woke up without network yet.
+FAILS_BEFORE_ALERT = 2
+REQUIRED = {"bridge.db", "env", "google-sa.json"}
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", HOST]
+OBSIDIAN_BIN = "/Applications/Obsidian.app/Contents/MacOS/Obsidian"
+
+
+def log(text: str) -> None:
+    print(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {text}", flush=True)
+
+
+def fetch_status() -> dict[str, str] | None:
+    """key=value lines from ops/status.sh, or None if the server cannot be reached."""
+    try:
+        proc = subprocess.run(
+            [*SSH, f"bash {REMOTE}/ops/status.sh"], capture_output=True, text=True, timeout=60
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    if proc.returncode != 0:
+        return None
+    return dict(line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line)
+
+
+def obsidian_problem() -> str | None:
+    """Without the proxy the app shows no error, it just stops syncing (29-31.10.2026)."""
+    ps = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True, timeout=10)
+    app = [line for line in ps.stdout.splitlines() if line.startswith(OBSIDIAN_BIN)]
+    if app and not any("--proxy-server" in line for line in app):
+        return "Obsidian запущен без прокси, синхронизация не работает"
+    return None
+
+
+def problems(status: dict[str, str] | None) -> list[str]:
+    if status is None:
+        return ["сервер недоступен по SSH"]
+    found = []
+    if status.get("bridge") != "true":
+        found.append("контейнер бота остановлен")
+    if status.get("stt") != "true":
+        found.append("контейнер stt остановлен")
+    if status.get("vault_sync", "true") != "true":
+        found.append("контейнер vault-sync остановлен")
+    if status.get("api") != "200":
+        found.append(f"API бота не отвечает (код {status.get('api', 'нет')})")
+    free = status.get("disk_free_mb", "")
+    if free.isdigit() and int(free) < MIN_FREE_MB:
+        found.append(f"на диске VPS осталось {free} МБ")
+    return found
+
+
+def backup(today: dt.date) -> Path:
+    """Pull today's archive; only a complete, readable one replaces anything."""
+    BACKUPS.mkdir(parents=True, exist_ok=True)
+    BACKUPS.chmod(0o700)
+    tmp = BACKUPS / ".incoming"
+    try:
+        with tmp.open("wb") as out:
+            subprocess.run(
+                [*SSH, f"bash {REMOTE}/ops/backup.sh"], stdout=out, stderr=subprocess.PIPE,
+                timeout=300, check=True,
+            )
+        tmp.chmod(0o600)
+        with tarfile.open(tmp, "r:gz") as tar:
+            names = {Path(n).name for n in tar.getnames()}
+        missing = REQUIRED - names
+        if missing:
+            raise RuntimeError(f"в архиве нет: {', '.join(sorted(missing))}")
+        dest = BACKUPS / f"vps-{today:%Y-%m-%d}.tar.gz"
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    for old in sorted(BACKUPS.glob("vps-*.tar.gz"))[:-KEEP]:
+        old.unlink()
+    return dest
+
+
+def load_env(path: Path = ENV_FILE) -> dict[str, str]:
+    if not path.is_file():
+        return {}
+    pairs = (line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+    return {k.strip(): v.strip() for k, v in pairs if not k.startswith("#")}
+
+
+def alert(text: str) -> None:
+    log(f"ALERT {text}")
+    script = f"display notification {json.dumps(text, ensure_ascii=False)} with title \"Vault Bridge\""
+    subprocess.run(["osascript", "-e", script], capture_output=True, timeout=20)
+    env = load_env()
+    token, chat, thread = (env.get(k) for k in ("TELEGRAM_BOT_TOKEN", "GROUP_ID", "TOPIC_TECH"))
+    if not (token and chat and thread):
+        return
+    # The token goes through stdin so it never shows up in the process list.
+    sent = subprocess.run(
+        ["curl", "-s", "--max-time", "20", "-K", "-",
+         "--data-urlencode", f"chat_id={chat}",
+         "--data-urlencode", f"message_thread_id={thread}",
+         "--data-urlencode", f"text={text}"],
+        input=f'url = "https://api.telegram.org/bot{token}/sendMessage"\n',
+        capture_output=True, text=True, timeout=30,
+    )
+    if '"ok":true' not in sent.stdout:
+        log(f"telegram alert failed: {sent.stdout[:120] or sent.returncode}")
+
+
+def load_state() -> dict[str, Any]:
+    try:
+        return dict(json.loads(STATE.read_text()))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state: dict[str, Any]) -> None:
+    HOME.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False))
+    os.replace(tmp, STATE)
+
+
+def run(today: dt.date, force_backup: bool = False) -> list[str]:
+    state = load_state()
+    status = fetch_status()
+    found = problems(status)
+    if status and "vault_sync_mb" in status:
+        HOME.mkdir(parents=True, exist_ok=True)
+        with (HOME / "vault-sync-memory.log").open("a") as out:
+            out.write(f"{dt.datetime.now():%Y-%m-%d %H:%M} {status['vault_sync_mb']} MB "
+                      f"restarts={status.get('vault_sync_restarts', '?')}\n")
+
+    if not found and (force_backup or state.get("last_backup") != today.isoformat()):
+        try:
+            path = backup(today)
+            state["last_backup"] = today.isoformat()
+            log(f"backup ok: {path.name}, {path.stat().st_size} bytes")
+        except (subprocess.SubprocessError, OSError, tarfile.TarError, RuntimeError) as exc:
+            found.append(f"бэкап не получился: {str(exc)[:120]}")
+
+    local = obsidian_problem()
+    if local:
+        found.append(local)
+
+    if found:
+        state["fails"] = state.get("fails", 0) + 1
+        if state["fails"] >= FAILS_BEFORE_ALERT and not state.get("alerted"):
+            alert("⚠️ Vault Bridge: " + "; ".join(found))
+            state["alerted"] = True
+    else:
+        if state.get("alerted"):
+            alert("✅ Vault Bridge снова в порядке")
+        state["fails"] = 0
+        state["alerted"] = False
+    save_state(state)
+    log("; ".join(found) or "ok")
+    return found
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force-backup", action="store_true", help="pull a backup even if one exists today")
+    args = parser.parse_args()
+    run(dt.date.today(), args.force_backup)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Starts Obsidian at login through the local proxy: Obsidian's servers are unreachable
+  from this Mac directly, and the app then stops syncing without showing an error.
+  Opened from the Dock it runs without the proxy; vps_guard.py alerts about that.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.vault-bridge.obsidian</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/open</string>
+        <string>-g</string>
+        <string>-a</string>
+        <string>Obsidian</string>
+        <string>--args</string>
+        <string>--proxy-server=http://127.0.0.1:7890</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>

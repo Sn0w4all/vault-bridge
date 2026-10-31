@@ -107,6 +107,18 @@ launchd запускает синк каждый час и при входе в 
 curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id=$GROUP_ID -d message_thread_id=$TOPIC_TECH --data-urlencode text="BY VPS: 3x-ui restarted"
 ```
 
+### 7. Контроль живости и бэкап
+Упавший сервер не может сообщить о себе, поэтому его раз в час проверяет Mac (`mac/vps_guard.py`).
+```bash
+sed "s|__DIR__|$PWD|g" launchd/com.vault-bridge.guard.plist > ~/Library/LaunchAgents/com.vault-bridge.guard.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vault-bridge.guard.plist
+```
+- **Проверка:** контейнеры, API бота, свободное место на диске. После двух неудачных проверок подряд приходит уведомление macOS и сообщение в тему «Тех», после восстановления ещё одно.
+- **Бэкап:** раз в сутки в `~/.vault-bridge/vps-backups/` (14 копий, права 600): база бота, вложения, `.env`, ключ Google. Этого хватит, чтобы поднять бота на новом сервере.
+- **Ограничение:** Telegram на этом Mac доступен только через `sing-box` на порту 7890 (задан в plist). Проверка работает, только пока Mac включён.
+
+Логи: `/tmp/vault-bridge-guard.log`. Снять бэкап вручную: `uv run python vps_guard.py --force-backup`.
+
 ---
 
 ## Как это работает

@@ -96,6 +96,11 @@ async def edit_html(bot: Bot, chat_id: int, msg_id: int, text: str) -> None:
                 raise
 
 
+def message_link(chat_id: int, msg_id: int) -> str:
+    internal = str(chat_id).removeprefix("-100")
+    return f"https://t.me/c/{internal}/{msg_id}"
+
+
 async def delete(bot: Bot, chat_id: int, msg_id: int) -> None:
     try:
         await retry_flood(lambda: bot.delete_message(chat_id=chat_id, message_id=msg_id))

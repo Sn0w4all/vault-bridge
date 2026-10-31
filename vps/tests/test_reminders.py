@@ -49,6 +49,7 @@ def test_parse_all_day_duration_and_assumption():
     raw(date="2026-10-30", time=None),      # all-day in the past
     raw(date="2031-01-01"),                 # too far ahead
     raw(title="  "),
+    raw(title="Напоминание"),
 ])
 def test_parse_asks_instead_of_guessing(bad):
     with pytest.raises(Clarify):

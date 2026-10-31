@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hourly check of the VPS + daily copy of its data (mac/vps_guard.py). Install: see README.
+  __DIR__ is replaced by the absolute path of project_3/mac at install time.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.vault-bridge.guard</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/uv</string>
+        <string>run</string>
+        <string>--project</string>
+        <string>__DIR__</string>
+        <string>python</string>
+        <string>__DIR__/vps_guard.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__DIR__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <!-- Telegram is unreachable from this Mac without the local sing-box proxy. -->
+        <key>HTTPS_PROXY</key>
+        <string>http://127.0.0.1:7890</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>StandardOutPath</key>
+    <string>/tmp/vault-bridge-guard.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/vault-bridge-guard.log</string>
+</dict>
+</plist>

@@ -13,6 +13,7 @@ from bridge.api import build_app
 from bridge.handlers import retry_files_once, router
 from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
+from bridge.vault import vault_loop
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -41,6 +42,7 @@ async def main() -> None:
     retry_task = asyncio.create_task(_file_retry_loop(bot))
     stt_task = asyncio.create_task(stt_loop(bot))
     reminders_task = asyncio.create_task(reminders_loop(bot))
+    vault_task = asyncio.create_task(vault_loop(bot))
 
     dp = Dispatcher()
     dp.include_router(router)
@@ -48,7 +50,7 @@ async def main() -> None:
     log.info(
         "starting", group=settings.group_id, topics=settings.topics,
         reminders=settings.topic_reminders, stt=bool(settings.stt_url),
-        calendar=settings.reminders_ready,
+        calendar=settings.reminders_ready, vault=bool(settings.vault_dir),
     )
     try:
         # Never drop pending updates: messages sent while we were down must be stored.
@@ -62,6 +64,7 @@ async def main() -> None:
         retry_task.cancel()
         stt_task.cancel()
         reminders_task.cancel()
+        vault_task.cancel()
         await runner.cleanup()
         await bot.session.close()
         log.info("stopped")

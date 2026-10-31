@@ -57,6 +57,17 @@ class Settings(BaseSettings):
             and self.google_calendar_id and self.google_sa_file
         )
 
+    # --- vault (docs/migration-plan.md, stage 2) ---
+    # Folder kept in sync by `ob`. Set = the bot writes notes itself and the Mac's
+    # /pending goes empty. Empty = the Mac pulls, as before.
+    vault_dir: str = ""
+    vault_inbox: str = "TWH/Inbox"
+    # Obsidian Sync Standard refuses bigger files: they would stay on this server.
+    vault_max_file_mb: int = 5
+    vault_scan_interval_sec: int = 5
+    # `ob` runs as the image's `node` user; -1 leaves ownership alone.
+    vault_uid: int = 1000
+
     # --- limits ---
     # Bot API getFile refuses anything above 20 MB.
     max_file_mb: int = 20

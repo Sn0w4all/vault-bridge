@@ -13,6 +13,7 @@ services:
     volumes:
       - bridge-data:/app/data
       - ./secrets/google-sa.json:/run/secrets/google-sa.json:ro
+      - vault-data:/vault
     logging:
       driver: json-file
       options:
@@ -42,5 +43,27 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Official Obsidian Headless client. The profile keeps it out of `ops/deploy.sh`:
+  # it starts only when asked to (see docs/migration-plan.md).
+  vault-sync:
+    build: ./vault-sync
+    profiles: ["vault-sync"]
+    restart: unless-stopped
+    volumes:
+      - vault-sync-home:/home/node
+      - vault-data:/vault
+    mem_limit: 256m
+    memswap_limit: 512m
+    cpus: 0.5
+    cpu_shares: 128
+    oom_score_adj: 400
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   bridge-data:
+  vault-data:
+  vault-sync-home:

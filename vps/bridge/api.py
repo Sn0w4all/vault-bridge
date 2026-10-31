@@ -21,7 +21,6 @@ from aiogram import Bot
 from aiohttp import web
 
 from bridge import db, tg
-from bridge.handlers import message_link
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -44,9 +43,10 @@ async def health(_: web.Request) -> web.Response:
 
 
 async def pending(_: web.Request) -> web.Response:
-    records = await db.pending()
+    # The bot writes the vault itself: a Mac left running must not become a second writer.
+    records = [] if settings.vault_dir else await db.pending()
     for r in records:
-        r["link"] = message_link(r["chat_id"], r["msg_id"])
+        r["link"] = tg.message_link(r["chat_id"], r["msg_id"])
         for f in r["files"]:
             f.pop("file_id", None)
     return web.json_response({"records": records})

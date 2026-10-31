@@ -385,3 +385,94 @@ async def test_llm_request_shape_and_error_mapping(monkeypatch):
         with pytest.raises(llm.LlmError):
             await llm.parse_reminder("пусто", NOW)
     assert bad_key.value.permanent is True and outage.value.permanent is False
+
+
+async def test_llm_cut_off_answer_is_an_error_not_a_missing_date(monkeypatch):
+    async def messages(request):
+        partial = {"type": "tool_use", "name": "save_reminder", "input": {"title": "Шино"}}
+        return web.json_response({"stop_reason": "max_tokens", "content": [partial]})
+
+    app = web.Application()
+    app.add_routes([web.post("/v1/messages", messages)])
+    async with TestServer(app) as server:
+        monkeypatch.setattr(llm, "API_URL", f"http://{server.host}:{server.port}/v1/messages")
+        with pytest.raises(llm.LlmError) as e:
+            await llm.parse_reminder("x", NOW)
+    assert e.value.permanent is False
+
+
+# --- recovery and edge paths --------------------------------------------------------------
+async def test_row_left_by_a_crash_is_picked_up(env, monkeypatch):
+    await db.reminder_upsert(CHAT, 5, "x", False)         # crashed before process()
+    assert await reminders.retry_once(env.bot) == 0       # may still be running
+    monkeypatch.setattr(reminders, "_retry_wait", lambda row: 0.0)
+    assert await reminders.retry_once(env.bot) == 1
+    assert (await db.reminder_get(CHAT, 5))["status"] == "done"
+
+
+def test_retry_backoff_grows_and_is_capped():
+    wait = lambda n: reminders._retry_wait({"status": "retry", "attempts": n})
+    assert wait(1) < wait(2) < wait(3)
+    assert wait(50) == 900
+    assert reminders._retry_wait({"status": "new", "attempts": 0}) == 30
+
+
+async def test_edit_to_an_unclear_date_keeps_the_event_and_del_still_removes_it(env):
+    await reminders.submit(env.bot, CHAT, 5, "v1", voice=False)
+    eid = gcal.event_id(CHAT, 5)
+
+    env.parse.return_value = raw(date=None, time=None, ask="Когда?")
+    await reminders.submit(env.bot, CHAT, 5, "что-то неясное", voice=False)
+    row = await db.reminder_get(CHAT, 5)
+    assert row["status"] == "needs_info" and row["event_id"] == eid
+    assert len(env.cal.upserts) == 1
+
+    await reminders.remove(env.bot, command(5))
+    assert env.cal.deleted == [eid]
+
+
+async def test_reply_to_a_finished_reminder_is_a_new_reminder(env):
+    await reminders.submit(env.bot, CHAT, 5, "первое", voice=False)
+    env.bot.send_message.return_value = SimpleNamespace(message_id=901)
+    await reminders.submit(env.bot, CHAT, 6, "второе", voice=False, reply_to=900)
+    assert (await db.reminder_get(CHAT, 5))["text"] == "первое"
+    assert (await db.reminder_get(CHAT, 6))["status"] == "done"
+    assert len({e for e, _ in env.cal.upserts}) == 2
+
+
+async def test_failed_reminder_can_be_fixed_by_editing(env):
+    env.cal.fail = gcal.CalendarError("calendar 403", permanent=True)
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    env.cal.fail = None
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    row = await db.reminder_get(CHAT, 5)
+    assert row["status"] == "done" and row["last_error"] is None and row["attempts"] == 0
+
+
+async def test_long_transcript_stays_within_telegram_limit(env):
+    await reminders.submit(env.bot, CHAT, 5, "слово " * 2000, voice=True)
+    assert len(env.bot.send_message.await_args.args[1]) <= 4096
+
+
+async def test_telegram_outage_does_not_undo_the_event(env):
+    env.bot.send_message.side_effect = RuntimeError("telegram down")
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    row = await db.reminder_get(CHAT, 5)
+    assert row["status"] == "done" and len(env.cal.upserts) == 1 and row["reply_msg_id"] is None
+
+
+async def test_deleted_reply_is_sent_again_on_edit(env):
+    from aiogram.exceptions import TelegramBadRequest
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    env.bot.edit_message_text.side_effect = TelegramBadRequest(MagicMock(), "message to edit not found")
+    env.bot.send_message.return_value = SimpleNamespace(message_id=902)
+    await reminders.submit(env.bot, CHAT, 5, "y", voice=False)
+    assert (await db.reminder_get(CHAT, 5))["reply_msg_id"] == 902
+
+
+async def test_unchanged_edit_is_not_an_error(env):
+    from aiogram.exceptions import TelegramBadRequest
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    env.bot.edit_message_text.side_effect = TelegramBadRequest(MagicMock(), "message is not modified")
+    await reminders.submit(env.bot, CHAT, 5, "x", voice=False)
+    env.bot.send_message.assert_awaited_once()

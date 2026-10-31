@@ -141,6 +141,12 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vault-bridge.guard.p
 - Удалённая в волте заметка остаётся в TG.
 
 ## Разработка
+
+Живой прогон разбора дат на настоящей модели, стоит меньше цента, по умолчанию пропускается:
+```bash
+LIVE_ANTHROPIC_API_KEY=... uv run --extra dev pytest -q tests/test_llm_live.py
+```
+
 ```bash
 cd vps && uv run --extra dev pytest -q
 cd mac && uv run --extra dev pytest -q

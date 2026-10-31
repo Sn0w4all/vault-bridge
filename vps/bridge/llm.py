@@ -79,7 +79,8 @@ async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str,
     )
     body = {
         "model": settings.llm_model,
-        "max_tokens": 400,
+        # Haiku 5.5 thinks by default, and thinking counts towards this limit.
+        "max_tokens": 1024,
         "system": SYSTEM,
         "tools": [TOOL],
         "tool_choice": {"type": "tool", "name": TOOL["name"]},
@@ -103,6 +104,9 @@ async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str,
                     raise LlmError(f"anthropic {resp.status}: {detail}", permanent)
     except (aiohttp.ClientError, TimeoutError) as exc:
         raise LlmError(f"anthropic unreachable: {exc!r}") from exc
+    # A cut-off tool call has partial fields: it must be retried, not read as "no date".
+    if data.get("stop_reason") == "max_tokens":
+        raise LlmError("anthropic response cut off by max_tokens")
     for block in data.get("content", []):
         if block.get("type") == "tool_use" and block.get("name") == TOOL["name"]:
             return dict(block["input"])

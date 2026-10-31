@@ -7,6 +7,7 @@ Order inside a handler: download files → write row → react ✍.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import re
 from collections.abc import Coroutine
 from pathlib import Path
@@ -184,7 +185,10 @@ async def _store(message: Message, bot: Bot) -> None:
         return  # service messages, stickers, polls
     await download_pending(bot, files)
     created = message.date.isoformat(timespec="seconds")
-    edited = message.edit_date.isoformat(timespec="seconds") if message.edit_date else None
+    edited = None
+    if message.edit_date:  # Bot API: Unix time, unlike message.date
+        when = dt.datetime.fromtimestamp(message.edit_date, dt.timezone.utc)
+        edited = when.isoformat(timespec="seconds")
     await db.upsert(
         chat_id=message.chat.id,
         msg_id=message.message_id,

@@ -6,6 +6,7 @@ failed run leaves `compiled: false` in place and the next day picks it up.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import os
 import subprocess
@@ -21,6 +22,9 @@ log = logging.getLogger(__name__)
 PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "compile_wiki.md"
 KEEP_BACKUPS = 14
 TOOLS = "Read,Write,Edit,Glob,Grep"
+# Notes hold forwarded text from anyone, so the agent gets least privilege: only these
+# tools, no MCP, no user settings (they re-enable Bash), and only this block's folders.
+# Claude Code may read its working directory by default, hence the explicit denials.
 
 
 @dataclass
@@ -61,21 +65,61 @@ def backup_wiki(cfg: Config, backups: Path) -> Path | None:
     return dest
 
 
-def build_prompt(block: Block, files: list[str]) -> str:
+def workdir(cfg: Config, block: Block) -> Path:
+    """The narrowest folder holding both the inbox and the wiki of a block."""
+    return cfg.vault / os.path.commonpath([block.inbox, block.wiki])
+
+
+def _rel(cfg: Config, block: Block, path: str) -> str:
+    return os.path.relpath(cfg.vault / path, workdir(cfg, block))
+
+
+def _rule(tool: str, path: Path, folder: bool = True) -> str:
+    """Absolute paths: a relative `./Work/**` also matches a nested `Inbox/Work`."""
+    return f"{tool}(/{path.resolve().as_posix()}{'/**' if folder else ''})"
+
+
+def denied_reads(root: Path, keep: list[Path]) -> list[str]:
+    """Read rules for everything under root except `keep` and the way down to it."""
+    rules: list[str] = []
+    for entry in sorted(root.iterdir()):
+        if entry.name == ".DS_Store" or entry in keep:
+            continue
+        if any(k.is_relative_to(entry) for k in keep):
+            rules += denied_reads(entry, keep)
+        else:
+            rules.append(_rule("Read", entry, entry.is_dir()))
+    return rules
+
+
+def permissions(cfg: Config, block: Block) -> str:
+    """Settings JSON rather than flags: the vault path has a space, and flags split on it."""
+    keep = [cfg.vault / block.inbox, cfg.vault / block.wiki]
+    allow = [_rule(tool, folder) for tool in ("Read", "Edit") for folder in keep]
+    deny = denied_reads(workdir(cfg, block), keep)
+    return json.dumps({"permissions": {"allow": allow, "deny": deny}}, ensure_ascii=False)
+
+
+def build_prompt(cfg: Config, block: Block, files: list[str]) -> str:
     return (
         PROMPT.read_text(encoding="utf-8")
         .replace("{{BLOCK_TITLE}}", block.title)
-        .replace("{{INBOX_DIR}}", block.inbox)
-        .replace("{{WIKI_DIR}}", block.wiki)
-        .replace("{{FILES}}", "\n".join(f"- `{f}`" for f in files))
+        .replace("{{INBOX_DIR}}", _rel(cfg, block, block.inbox))
+        .replace("{{WIKI_DIR}}", _rel(cfg, block, block.wiki))
+        .replace("{{FILES}}", "\n".join(f"- `{_rel(cfg, block, f)}`" for f in files))
     )
 
 
-def run_claude(cfg: Config, prompt: str) -> None:
+def run_claude(cfg: Config, block: Block, prompt: str) -> None:
+    cwd = workdir(cfg, block)
     cmd = [
         cfg.claude_bin, "-p", prompt,
-        "--allowedTools", TOOLS,
-        "--permission-mode", "acceptEdits",
+        "--tools", TOOLS,
+        "--settings", permissions(cfg, block),
+        "--disallowedTools", "Bash", "WebFetch", "WebSearch",
+        "--permission-mode", "dontAsk",
+        "--strict-mcp-config",
+        "--setting-sources", "project",
         "--output-format", "text",
     ]
     if cfg.claude_model:
@@ -85,7 +129,7 @@ def run_claude(cfg: Config, prompt: str) -> None:
         # Long-lived token from `claude setup-token`; survives where the browser login expires.
         env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg.claude_oauth_token
     proc = subprocess.run(
-        cmd, cwd=cfg.vault, capture_output=True, text=True,
+        cmd, cwd=cwd, capture_output=True, text=True,
         timeout=cfg.compile_timeout_sec, env=env,
     )
     if proc.returncode != 0:
@@ -110,7 +154,7 @@ def compile_all(cfg: Config, backups: Path) -> CompileStats:
         while files:
             batch = files[: cfg.compile_batch]
             try:
-                run_claude(cfg, build_prompt(block, batch))
+                run_claude(cfg, block, build_prompt(cfg, block, batch))
             except (RuntimeError, subprocess.TimeoutExpired) as exc:
                 res.error = str(exc)[:300]
                 log.error("compile %s failed: %s", key, res.error)

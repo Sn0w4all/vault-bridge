@@ -10,6 +10,7 @@ from aiohttp import web
 import logging_setup
 from bridge import db
 from bridge.api import build_app
+from bridge.cleanup import cleanup_loop
 from bridge.handlers import retry_files_once, router
 from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
@@ -43,6 +44,7 @@ async def main() -> None:
     stt_task = asyncio.create_task(stt_loop(bot))
     reminders_task = asyncio.create_task(reminders_loop(bot))
     vault_task = asyncio.create_task(vault_loop(bot))
+    cleanup_task = asyncio.create_task(cleanup_loop())
 
     dp = Dispatcher()
     dp.include_router(router)
@@ -65,6 +67,7 @@ async def main() -> None:
         stt_task.cancel()
         reminders_task.cancel()
         vault_task.cancel()
+        cleanup_task.cancel()
         await runner.cleanup()
         await bot.session.close()
         log.info("stopped")

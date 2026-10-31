@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # Bot API getFile refuses anything above 20 MB.
     max_file_mb: int = 20
     file_retry_interval_sec: int = 300
+    # Attachments stay this long after delivery; 0 keeps them forever.
+    files_keep_days: int = 7
+    files_cleanup_interval_sec: int = 21600
 
     # --- api ---
     api_host: str = "0.0.0.0"  # inside the container; compose publishes on 127.0.0.1 only

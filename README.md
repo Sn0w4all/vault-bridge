@@ -1,12 +1,12 @@
 # Vault Bridge — Telegram ↔ Obsidian
 
-Приватная TG-группа с 5 темами (напоминания описаны ниже; папки волта лежат в `TWH/`), синхронизированная с волтом Obsidian.
+Приватная TG-группа с 5 темами, синхронизированная с волтом Obsidian и Google Calendar. Подробная документация: [docs/](docs/README.md).
 
 | Тема TG | Что туда пишешь | Куда попадает в волте | Что приходит из волта |
 |---|---|---|---|
-| Работа | записки, драфты, поручения | `Inbox/Work/` → `Wiki/Work/` | заметки и канвасы из `Work/` |
-| Личное | мысли, напоминания, конспекты | `Inbox/Personal/` → `Wiki/Personal/` | из `Personal/` |
-| Ссылки и файлы | ссылки, документы, фото | `Inbox/Resources/` (+`_files/`) → `Wiki/Resources/` | из `Resources/` |
+| Работа | записки, драфты, поручения | `TWH/Inbox/Work/` → `TWH/Wiki/Work/` | заметки и канвасы из `TWH/Work/` |
+| Личное | мысли, напоминания, конспекты | `TWH/Inbox/Pers/` → `TWH/Wiki/Pers/` | из `TWH/Pers/` |
+| Ссылки и файлы | ссылки, документы, фото | `TWH/Inbox/Files/` (+`_files/`) → `TWH/Wiki/Files/` | из `TWH/Files/` |
 | Тех | — (пишут боты и сервисы) | не попадает | отчёт о синке, алерты |
 
 ```
@@ -64,8 +64,8 @@ Mac, раз в сутки:  PULL → PUSH → COMPILE (claude -p) → отчёт
 
 ### 3. VPS (KZ)
 ```bash
-rsync -av --exclude .env --exclude .venv --exclude data project_3/vps/ root@5.39.253.253:/opt/vault-bridge/
-ssh root@5.39.253.253
+rsync -av --exclude .env --exclude .venv --exclude data project_3/vps/ root@<VPS>:/opt/vault-bridge/
+ssh root@<VPS>
 cd /opt/vault-bridge && cp env.example .env && nano .env   # TELEGRAM_BOT_TOKEN, OWNER_ID, API_TOKEN
 bash ops/deploy.sh
 ```
@@ -82,7 +82,7 @@ uv run python sync.py --once            # первый полный прогон
 ```
 Без `--baseline` весь текущий волт уйдёт в TG. Флаг `--baseline` запускается один раз.
 
-Нужно, чтобы `ssh root@5.39.253.253` проходил по ключу без пароля, а Claude Code был залогинен (`claude` в терминале).
+Нужно, чтобы `ssh root@<VPS>` проходил по ключу без пароля, а Claude Code был залогинен (`claude` в терминале).
 
 Если вход через браузер истекает и сборка вики падает с `OAuth session expired`, получите долгоживущий токен командой `claude setup-token` и впишите его в `mac/config.toml`: `claude_oauth_token = "..."`. Синк передаст его `claude` через `CLAUDE_CODE_OAUTH_TOKEN`. Файл должен быть закрыт (`chmod 600`, он в `.gitignore`).
 

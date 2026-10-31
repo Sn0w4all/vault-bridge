@@ -30,7 +30,7 @@
 Бэкап волта снят 31.10.2026: `~/.vault-bridge/vault-backups/`. Вход и пароль вводит владелец, не Claude.
 
 ```bash
-ssh -t root@5.39.253.253
+ssh -t root@<VPS>
 cd /opt/vault-bridge
 alias vs='docker compose -p vault-bridge --profile vault-sync run --rm vault-sync'
 vs ob login

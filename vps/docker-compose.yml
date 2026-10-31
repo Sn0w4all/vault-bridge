@@ -6,6 +6,7 @@ services:
     environment:
       DB_PATH: /app/data/bridge.db
       FILES_DIR: /app/data/files
+      STT_URL: http://stt:8099
     # Host loopback only: the Mac reaches it through `ssh -L`, nothing is exposed.
     ports:
       - "127.0.0.1:8088:8088"
@@ -16,6 +17,29 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  # Voice → text (GigaAM). Reachable only from `bridge` on the compose network.
+  # The model needs ~600 MB while it runs, and the host also runs the VPN stack:
+  # the cap makes an OOM kill this container instead of anything else, and the swap
+  # allowance lets the load spike pass. Low CPU weight keeps proxies responsive.
+  stt:
+    build: ./stt
+    restart: unless-stopped
+    environment:
+      FILES_DIR: /data/files
+    volumes:
+      - bridge-data:/data:ro
+    mem_limit: 700m
+    memswap_limit: 1000m
+    cpus: 1
+    cpu_shares: 64
+    # If the whole host ever runs out of memory, the kernel picks this container first.
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   bridge-data:

@@ -8,7 +8,8 @@ Table ``inbox``:
   chat_id, msg_id (PK), group_key (album id or msg id), block, version,
   delivered_version, md, files_json, created_at / edited_at (UTC ISO-8601),
   deleted (0/1).
-files_json: [{"name", "file_id", "size", "status": ok|pending|too_big|failed}]
+files_json: [{"name", "file_id", "size", "status": ok|pending|too_big|failed,
+              optional "transcript" (voice text) / "stt_state": too_long|failed}]
 """
 from __future__ import annotations
 
@@ -142,6 +143,45 @@ async def pending(limit: int = 500) -> list[dict[str, Any]]:
             ORDER BY created_at, msg_id
             """,
             (limit,),
+        ) as cur:
+            return [_with_transcripts(_row(r)) for r in await cur.fetchall()]
+
+
+def _with_transcripts(row: dict[str, Any]) -> dict[str, Any]:
+    """Voice transcripts live in files_json; the Mac gets them appended to the note text."""
+    if row["deleted"]:
+        return row
+    for f in row["files"]:
+        if f.get("transcript"):
+            row["md"] = f"{row['md']}\n\n🎙 {f['transcript']}".strip()
+    return row
+
+
+_SPEECH_LIKE = (
+    "%_voice_%", "%_circle_%", "%_audio_%",
+    '%.ogg"%', '%.oga"%', '%.opus"%', '%.mp3"%', '%.m4a"%', '%.wav"%', '%.flac"%',
+)
+
+
+async def with_untranscribed(limit: int = 50) -> list[dict[str, Any]]:
+    """Rows with a downloaded speech file and no transcript (or terminal stt_state) yet.
+
+    Known gap: an album where one audio file already has a transcript is skipped.
+    """
+    like = " OR ".join("files_json LIKE ?" for _ in _SPEECH_LIKE)
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            f"""
+            SELECT * FROM inbox
+            WHERE deleted = 0
+              AND files_json LIKE '%"status": "ok"%'
+              AND files_json NOT LIKE '%"transcript"%'
+              AND files_json NOT LIKE '%"stt_state"%'
+              AND ({like})
+            ORDER BY created_at DESC LIMIT ?
+            """,
+            (*_SPEECH_LIKE, limit),
         ) as cur:
             return [_row(r) for r in await cur.fetchall()]
 

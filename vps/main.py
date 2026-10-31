@@ -11,6 +11,7 @@ import logging_setup
 from bridge import db
 from bridge.api import build_app
 from bridge.handlers import retry_files_once, router
+from bridge.stt import stt_loop
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -37,11 +38,15 @@ async def main() -> None:
     await runner.setup()
     await web.TCPSite(runner, settings.api_host, settings.api_port).start()
     retry_task = asyncio.create_task(_file_retry_loop(bot))
+    stt_task = asyncio.create_task(stt_loop(bot))
 
     dp = Dispatcher()
     dp.include_router(router)
 
-    log.info("starting", group=settings.group_id, topics=settings.topics)
+    log.info(
+        "starting", group=settings.group_id, topics=settings.topics,
+        reminders=settings.topic_reminders, stt=bool(settings.stt_url),
+    )
     try:
         # Never drop pending updates: messages sent while we were down must be stored.
         await bot.delete_webhook(drop_pending_updates=False)
@@ -52,6 +57,7 @@ async def main() -> None:
         )
     finally:
         retry_task.cancel()
+        stt_task.cancel()
         await runner.cleanup()
         await bot.session.close()
         log.info("stopped")

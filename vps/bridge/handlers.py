@@ -6,7 +6,9 @@ Order inside a handler: download files → write row → react ✍.
 """
 from __future__ import annotations
 
+import asyncio
 import re
+from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +17,7 @@ from aiogram import Bot, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from bridge import db, tg
+from bridge import db, stt, tg
 from bridge.md_render import Entity, entities_to_md, forward_line
 from config import VAULT_BLOCKS, settings
 
@@ -198,15 +200,76 @@ async def _store(message: Message, bot: Bot) -> None:
     log.info("stored", block=block, msg_id=message.message_id, files=len(files))
     if message.edit_date is None:
         await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+    # A caption edit re-downloads the file and rebuilds files_json, so the voice is
+    # transcribed again: simpler than carrying the old text over, and it is rare.
+    if any(stt.is_speech(f) for f in files):
+        stt.wake()
+
+
+_TASKS: set[asyncio.Task[None]] = set()
+
+
+def _spawn(coro: Coroutine[Any, Any, None]) -> None:
+    """Run off the polling loop (handle_as_tasks=False would block updates for ~15 s)."""
+    task = asyncio.create_task(coro)
+    _TASKS.add(task)
+
+    def _done(t: asyncio.Task[None]) -> None:
+        _TASKS.discard(t)
+        if not t.cancelled() and t.exception():
+            log.warning("background_task_failed", error=repr(t.exception()))
+
+    task.add_done_callback(_done)
+
+
+def _in_reminders_topic(message: Message) -> bool:
+    return bool(
+        settings.topic_reminders
+        and message.chat.id == settings.group_id
+        and message.from_user
+        and message.from_user.id == settings.owner_id
+        and message.message_thread_id == settings.topic_reminders
+    )
+
+
+async def _reminder_voice(message: Message, bot: Bot) -> None:
+    """Voice in the reminders topic: transcribe and answer in place; nothing is stored."""
+    speech = [
+        f for f in collect_files(message)
+        if f["status"] == "pending" and stt.SPEECH_NAME.search(f["name"])
+    ]
+    if not speech or not settings.stt_url:
+        return
+    await download_pending(bot, speech)
+    await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+    for f in speech:
+        if f["status"] != "ok":
+            continue
+        try:
+            text = await stt.transcribe(f["name"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("reminder_stt_failed", msg_id=message.message_id, error=repr(exc))
+            text = "не удалось расшифровать, попробуй ещё раз"
+        finally:
+            (Path(settings.files_dir) / f["name"]).unlink(missing_ok=True)
+        await stt.send_reply(
+            bot, message.chat.id, message.message_thread_id or 0, message.message_id,
+            text or "(речь не распознана)",
+        )
 
 
 @router.message()
 async def on_message(message: Message, bot: Bot) -> None:
+    if _in_reminders_topic(message):
+        _spawn(_reminder_voice(message, bot))
+        return
     await _store(message, bot)
 
 
 @router.edited_message()
 async def on_edited(message: Message, bot: Bot) -> None:
+    if _in_reminders_topic(message):
+        return
     await _store(message, bot)
 
 

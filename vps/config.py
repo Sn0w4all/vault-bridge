@@ -28,6 +28,16 @@ class Settings(BaseSettings):
     topic_personal: int = 0
     topic_resources: int = 0
     topic_tech: int = 0
+    # Reminders → Google Calendar. Not a vault block: never mirrored to the Mac.
+    topic_reminders: int = 0
+
+    # --- voice transcription ---
+    # URL of the stt container (http://stt:8099); empty turns transcription off.
+    stt_url: str = ""
+    stt_timeout_sec: int = 240
+    stt_scan_interval_sec: int = 60
+    # Also post the text as a reply under the voice message.
+    show_transcript: bool = True
 
     # --- limits ---
     # Bot API getFile refuses anything above 20 MB.

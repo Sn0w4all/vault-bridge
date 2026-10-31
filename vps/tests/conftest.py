@@ -10,4 +10,5 @@ os.environ.update(
     TOPIC_PERSONAL="3",
     TOPIC_RESOURCES="4",
     TOPIC_TECH="5",
+    TOPIC_REMINDERS="6",
 )

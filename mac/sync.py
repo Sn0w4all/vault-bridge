@@ -51,7 +51,8 @@ def report(cfg: config_mod.Config, p: PullStats, s: PushStats, c: CompileStats) 
     for key, r in c.blocks.items():
         mark = "✅" if not r.error else "⚠️"
         tail = f", осталось {r.remaining}: {r.error}" if r.error else ""
-        lines.append(f"📚 вики «{titles[key]}» {mark} {r.processed} записок{tail}")
+        own = f", {r.notes} заметок" if r.notes else ""
+        lines.append(f"📚 вики «{titles[key]}» {mark} {r.processed} записок{own}{tail}")
     if not c.blocks:
         lines.append("📚 вики: новых записок нет")
     return "\n".join(lines)
@@ -86,7 +87,7 @@ def run(args: argparse.Namespace) -> int:
             client.health()
             p = pull(client, cfg)
             s = push(client, state, cfg, force=args.force_push) if not args.no_push else PushStats()
-            c = compile_all(cfg, HOME / "backups") if not args.no_compile else CompileStats()
+            c = compile_all(cfg, HOME / "backups", state) if not args.no_compile else CompileStats()
             text = report(cfg, p, s, c)
             log.info(text)
             client.notify(text)

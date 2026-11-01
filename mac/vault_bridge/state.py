@@ -2,6 +2,7 @@
 
 Table ``notes``: path (vault-relative, PK), block, hash (sha256 of the file;
 NULL while a multi-part send is unfinished), msg_ids (JSON list, one per part).
+Table ``wiki_sources``: path, block, hash of own notes the wiki has already taken in.
 Table ``kv``: last_success / last_error_day (local ISO dates).
 """
 from __future__ import annotations
@@ -33,6 +34,11 @@ class State:
                 hash    TEXT,
                 msg_ids TEXT NOT NULL DEFAULT '[]'
             );
+            CREATE TABLE IF NOT EXISTS wiki_sources (
+                path  TEXT PRIMARY KEY,
+                block TEXT NOT NULL,
+                hash  TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
             """
         )
@@ -56,6 +62,24 @@ class State:
                 """,
                 (path, block, hash_, json.dumps(msg_ids)),
             )
+
+    def wiki_sources(self, block: str) -> dict[str, str]:
+        rows = self.db.execute("SELECT path, hash FROM wiki_sources WHERE block = ?", (block,))
+        return dict(rows.fetchall())
+
+    def save_wiki_source(self, path: str, block: str, hash_: str) -> None:
+        with self.db:
+            self.db.execute(
+                """
+                INSERT INTO wiki_sources (path, block, hash) VALUES (?, ?, ?)
+                ON CONFLICT (path) DO UPDATE SET block = excluded.block, hash = excluded.hash
+                """,
+                (path, block, hash_),
+            )
+
+    def drop_wiki_source(self, path: str) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM wiki_sources WHERE path = ?", (path,))
 
     def get(self, key: str) -> str | None:
         row = self.db.execute("SELECT v FROM kv WHERE k = ?", (key,)).fetchone()

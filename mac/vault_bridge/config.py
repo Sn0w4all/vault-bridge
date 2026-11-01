@@ -28,6 +28,8 @@ class Config:
     claude_bin: str = "claude"
     claude_model: str | None = None
     claude_oauth_token: str | None = None
+    # The agent runs without user settings, so it cannot inherit a proxy from them.
+    claude_https_proxy: str | None = None
     compile_timeout_sec: int = 900
     compile_batch: int = 40
     exclude: tuple[str, ...] = field(default=("Inbox", "Wiki", ".obsidian", ".trash", "Templates"))

@@ -21,7 +21,7 @@ def test_uncompiled_lists_only_pending(cfg):
     assert uncompiled(cfg, cfg.blocks["work"]) == ["Inbox/Work/a.md"]
 
 
-def test_compile_marks_progress_and_backs_up(cfg, tmp_path, monkeypatch):
+def test_compile_marks_progress_and_backs_up(cfg, state, tmp_path, monkeypatch):
     raw(cfg, "a.md")
     (cfg.vault / "Wiki/Work").mkdir(parents=True)
     (cfg.vault / "Wiki/Work/index.md").write_text("old")
@@ -32,20 +32,20 @@ def test_compile_marks_progress_and_backs_up(cfg, tmp_path, monkeypatch):
         p.write_text(p.read_text().replace("compiled: false", "compiled: true"))
 
     monkeypatch.setattr(comp, "run_claude", fake_claude)
-    stats = compile_all(cfg, tmp_path / "bk")
+    stats = compile_all(cfg, tmp_path / "bk", state)
     r = stats.blocks["work"]
     assert r.processed == 1 and r.remaining == 0 and r.error is None
     assert len(list((tmp_path / "bk").glob("wiki-*.tar.gz"))) == 1
 
 
-def test_compile_failure_keeps_notes_pending(cfg, tmp_path, monkeypatch):
+def test_compile_failure_keeps_notes_pending(cfg, state, tmp_path, monkeypatch):
     raw(cfg, "a.md")
 
     def boom(cfg_, block, prompt):
         raise RuntimeError("limit reached")
 
     monkeypatch.setattr(comp, "run_claude", boom)
-    r = compile_all(cfg, tmp_path / "bk").blocks["work"]
+    r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
     assert r.error and r.remaining == 1
 
 
@@ -73,6 +73,26 @@ def test_run_claude_passes_oauth_token(cfg, monkeypatch):
     assert seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
 
 
+def test_run_claude_passes_the_proxy_explicitly(cfg, monkeypatch):
+    """launchd has no proxy and the agent skips user settings: a real outage on 01.11.2026."""
+    (cfg.vault / "Inbox/Work").mkdir(parents=True)
+    (cfg.vault / "Wiki/Work").mkdir(parents=True)
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["env"] = kw["env"]
+        return type("P", (), {"returncode": 0, "stdout": "ok", "stderr": ""})
+
+    monkeypatch.setattr(comp.subprocess, "run", fake_run)
+    monkeypatch.delenv("HTTPS_PROXY", raising=False)
+    monkeypatch.delenv("HTTP_PROXY", raising=False)
+    comp.run_claude(cfg, cfg.blocks["work"], "p")
+    assert "HTTPS_PROXY" not in seen["env"]
+
+    comp.run_claude(replace(cfg, claude_https_proxy="http://p:1"), cfg.blocks["work"], "p")
+    assert seen["env"]["HTTPS_PROXY"] == seen["env"]["HTTP_PROXY"] == "http://p:1"
+
+
 def test_is_due(state):
     morning = dt.datetime(2026, 10, 26, 8, 0)
     assert sync.is_due(state, 7, morning)
@@ -83,7 +103,7 @@ def test_is_due(state):
 
 
 def vault_tree(cfg):
-    for d in ("TWH/Inbox/Work/_files", "TWH/Inbox/Pers", "TWH/Wiki/Work", "TWH/Wiki/Pers", "TWH/Work", "1. Pers"):
+    for d in ("TWH/Inbox/Work/_files", "TWH/Inbox/Pers", "TWH/Wiki/Work", "TWH/Wiki/Pers", "TWH/Work", "TWH/Pers", "1. Pers"):
         (cfg.vault / d).mkdir(parents=True)
     (cfg.vault / "TWH/note.md").write_text("x")
     block = Block(key="work", title="Работа", folder="TWH/Work", inbox="TWH/Inbox/Work", wiki="TWH/Wiki/Work")
@@ -93,8 +113,14 @@ def vault_tree(cfg):
 def test_agent_runs_inside_the_narrowest_folder(cfg):
     cfg, block = vault_tree(cfg)
     assert comp.workdir(cfg, block) == cfg.vault / "TWH"
-    prompt = comp.build_prompt(cfg, block, ["TWH/Inbox/Work/a.md"])
-    assert "`Inbox/Work/a.md`" in prompt and "TWH/" not in prompt
+    prompt = comp.build_prompt(cfg, block, ["TWH/Inbox/Work/a.md"], ["TWH/Work/n.md"], ["TWH/Work/old.md"])
+    assert "`Inbox/Work/a.md`" in prompt and "`Work/n.md`" in prompt and "`Work/old.md`" in prompt
+    assert "TWH/" not in prompt and "{{" not in prompt
+
+
+def test_prompt_says_none_for_empty_lists(cfg):
+    cfg, block = vault_tree(cfg)
+    assert comp.build_prompt(cfg, block, [], [], []).count("\nнет\n") == 3
 
 
 def test_permissions_cover_everything_but_the_block(cfg):
@@ -102,17 +128,22 @@ def test_permissions_cover_everything_but_the_block(cfg):
     rules = json.loads(comp.permissions(cfg, block))["permissions"]
     root = cfg.vault.resolve() / "TWH"
     assert rules["allow"] == [
-        f"Read(/{root}/Inbox/Work/**)", f"Read(/{root}/Wiki/Work/**)",
+        f"Read(/{root}/Inbox/Work/**)", f"Read(/{root}/Wiki/Work/**)", f"Read(/{root}/Work/**)",
         f"Edit(/{root}/Inbox/Work/**)", f"Edit(/{root}/Wiki/Work/**)",
     ]
     assert set(rules["deny"]) == {
         f"Read(/{root}/Inbox/Pers/**)", f"Read(/{root}/Wiki/Pers/**)",
-        f"Read(/{root}/Work/**)", f"Read(/{root}/note.md)",
+        f"Read(/{root}/Pers/**)", f"Read(/{root}/note.md)",
     }
 
 
+def test_agent_can_read_own_notes_but_never_write_them(cfg):
+    cfg, block = vault_tree(cfg)
+    allow = json.loads(comp.permissions(cfg, block))["permissions"]["allow"]
+    assert not any(r.startswith("Edit") and r.endswith("/TWH/Work/**)") for r in allow)
+
+
 def test_nested_folder_with_the_same_name_is_not_denied(cfg):
-    """`TWH/Work` is denied, `TWH/Inbox/Work` must stay readable."""
     cfg, block = vault_tree(cfg)
     deny = json.loads(comp.permissions(cfg, block))["permissions"]["deny"]
     assert not any("/Inbox/Work" in r or "/Wiki/Work" in r for r in deny)
@@ -127,7 +158,7 @@ def test_agent_flags_grant_only_the_block(cfg, monkeypatch):
         return type("P", (), {"returncode": 0, "stdout": "ok", "stderr": ""})
 
     monkeypatch.setattr(comp.subprocess, "run", fake_run)
-    comp.run_claude(cfg, block, "p")
+    assert comp.run_claude(cfg, block, "p") == "ok"
     cmd = seen["cmd"]
     assert seen["cwd"] == cfg.vault / "TWH"
     assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk"
@@ -137,3 +168,103 @@ def test_agent_flags_grant_only_the_block(cfg, monkeypatch):
     denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--permission-mode")]
     assert denied == ["Bash", "WebFetch", "WebSearch"]
     json.loads(cmd[cmd.index("--settings") + 1])
+
+
+# --- own Obsidian notes ------------------------------------------------------------------
+def note(cfg, name, text="заметка"):
+    p = cfg.vault / "Work" / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    return p
+
+
+def agent(calls, reply="ГОТОВО: источников 1"):
+    def run(cfg_, block, prompt):
+        calls.append(prompt)
+        return reply
+
+    return run
+
+
+def test_own_note_goes_in_once_and_the_file_stays_untouched(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    p = note(cfg, "a.md")
+    monkeypatch.setattr(comp, "run_claude", agent(calls))
+
+    r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
+    assert r.notes == 1 and r.remaining == 0 and r.error is None
+    assert "`Work/a.md`" in calls[0]
+    assert p.read_text() == "заметка"
+    assert compile_all(cfg, tmp_path / "bk", state).blocks == {}
+    assert len(calls) == 1
+
+
+def test_changed_note_goes_in_again(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    p = note(cfg, "a.md")
+    monkeypatch.setattr(comp, "run_claude", agent(calls))
+    compile_all(cfg, tmp_path / "bk", state)
+    p.write_text("новая версия")
+    assert compile_all(cfg, tmp_path / "bk", state).blocks["work"].notes == 1
+    assert len(calls) == 2
+
+
+def test_removed_note_is_reported_to_the_agent_once(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    p = note(cfg, "a.md")
+    monkeypatch.setattr(comp, "run_claude", agent(calls))
+    compile_all(cfg, tmp_path / "bk", state)
+    p.unlink()
+    assert compile_all(cfg, tmp_path / "bk", state).blocks["work"].notes == 1
+    assert "`Work/a.md`" in calls[1].split("удалённые из волта:")[1]
+    assert state.wiki_sources("work") == {}
+    assert compile_all(cfg, tmp_path / "bk", state).blocks == {}
+
+
+def test_note_is_retried_if_the_agent_did_not_confirm(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    note(cfg, "a.md")
+    monkeypatch.setattr(comp, "run_claude", agent(calls, reply="что-то пошло не так"))
+    r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
+    assert r.error and r.remaining == 1 and state.wiki_sources("work") == {}
+
+
+def test_failed_run_keeps_the_note_for_tomorrow(cfg, state, tmp_path, monkeypatch):
+    note(cfg, "a.md")
+
+    def boom(cfg_, block, prompt):
+        raise RuntimeError("ECONNRESET")
+
+    monkeypatch.setattr(comp, "run_claude", boom)
+    assert compile_all(cfg, tmp_path / "bk", state).blocks["work"].remaining == 1
+    assert state.wiki_sources("work") == {}
+
+
+def test_published_tg_copies_are_not_own_notes(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    note(cfg, "a.md", "---\nsource: tg\n---\nx")
+    monkeypatch.setattr(comp, "run_claude", agent(calls))
+    assert compile_all(cfg, tmp_path / "bk", state).blocks == {}
+
+
+def test_long_list_is_split_into_batches(cfg, state, tmp_path, monkeypatch):
+    calls = []
+    for i in range(comp.OWN_BATCH + 3):
+        note(cfg, f"{i}.md", str(i))
+    monkeypatch.setattr(comp, "run_claude", agent(calls))
+    r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
+    assert len(calls) == 2 and r.notes == comp.OWN_BATCH + 3 and r.remaining == 0
+
+
+def test_records_and_notes_are_compiled_together(cfg, state, tmp_path, monkeypatch):
+    raw(cfg, "t.md")
+    note(cfg, "a.md")
+
+    def both(cfg_, block, prompt):
+        p = cfg.vault / "Inbox/Work/t.md"
+        p.write_text(p.read_text().replace("compiled: false", "compiled: true"))
+        return "ГОТОВО"
+
+    monkeypatch.setattr(comp, "run_claude", both)
+    r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
+    assert (r.processed, r.notes, r.remaining, r.error) == (1, 1, 0, None)

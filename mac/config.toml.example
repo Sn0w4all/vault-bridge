@@ -23,6 +23,9 @@ claude_bin = "/opt/homebrew/bin/claude"
 # Long-lived token from `claude setup-token`. Optional: use it when the browser login
 # expires in background runs. Keep config.toml private (chmod 600, git-ignored).
 # claude_oauth_token = "sk-ant-oat01-..."
+# Needed where api.anthropic.com is reachable only through a proxy: launchd has no proxy
+# in its environment and the agent ignores user settings on purpose.
+# claude_https_proxy = "http://127.0.0.1:7890"
 compile_timeout_sec = 900
 compile_batch = 40
 

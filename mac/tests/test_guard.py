@@ -16,6 +16,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(g, "HOME", tmp_path)
     monkeypatch.setattr(g, "STATE", tmp_path / "guard.json")
     monkeypatch.setattr(g, "BACKUPS", tmp_path / "vps-backups")
+    monkeypatch.setattr(g, "SNAPSHOTS", tmp_path / "vault-backups")
+    monkeypatch.setattr(g, "CONFIG", tmp_path / "config.toml")
     alerts = []
     monkeypatch.setattr(g, "alert", alerts.append)
     monkeypatch.setattr(g, "log", lambda text: None)
@@ -51,6 +53,10 @@ def fake_ssh(monkeypatch, payload=None, fail=False):
     ({**OK, "disk_free_mb": "900"}, ["900 МБ"]),
     ({**OK, "vault_sync": "false"}, ["vault-sync"]),
     ({**OK, "vault_sync": "true", "vault_sync_mb": "21"}, []),
+    ({**OK, "vault_lag_min": "15"}, []),
+    ({**OK, "vault_lag_min": "16"}, ["16 мин"]),
+    ({**OK, "vault_sync_errors": "0"}, []),
+    ({**OK, "vault_sync_errors": "3"}, ["Obsidian Sync"]),
     ({}, ["контейнер бота", "контейнер stt", "API бота"]),
 ])
 def test_problems(status, expected):
@@ -150,3 +156,108 @@ def test_probe_memory_is_recorded(home, monkeypatch):
     monkeypatch.setattr(g, "fetch_status", lambda: {**OK, "vault_sync": "true", "vault_sync_mb": "21", "vault_sync_restarts": "0"})
     g.run(TODAY)
     assert "21 MB restarts=0" in (g.HOME / "vault-sync-memory.log").read_text()
+
+
+@pytest.fixture
+def vault(home, tmp_path, monkeypatch):
+    root = tmp_path / "vault"
+    for name in ("Work/a.md", "Work/b.md", "Inbox/Work/c.md", "Wiki/Work/d.md"):
+        path = root / "TWH" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    (root / "TWH/.DS_Store").write_text("x")
+    (root / "1. Pers").mkdir()
+    (root / "1. Pers/private.md").write_text("x")
+    g.CONFIG.write_text(f'vault = "{root}"\napi_token = "t"\n')
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    fake_ssh(monkeypatch, archive("./bridge.db", "./env", "./google-sa.json"))
+    return root
+
+
+def snapshots():
+    return sorted(p.name for p in g.SNAPSHOTS.glob("twh-*.tar.gz"))
+
+
+def test_snapshot_holds_twh_only_once_a_day(vault):
+    assert g.run(TODAY) == []
+    assert snapshots() == ["twh-2026-11-01.tar.gz"]
+    path = g.SNAPSHOTS / snapshots()[0]
+    assert path.stat().st_mode & 0o777 == 0o600
+    with tarfile.open(path) as tar:
+        names = tar.getnames()
+    assert "TWH/Work/a.md" in names and "TWH/Inbox/Work/c.md" in names
+    assert not any("private" in n or "DS_Store" in n for n in names)
+    assert g.load_state()["twh_files"] == 4
+
+    g.run(TODAY)
+    assert len(snapshots()) == 1
+    g.run(TODAY + dt.timedelta(days=1))
+    assert len(snapshots()) == 2
+
+
+def test_old_snapshots_rotate_and_the_manual_backup_stays(vault):
+    g.SNAPSHOTS.mkdir()
+    (g.SNAPSHOTS / "vault-2026-10-31.tar.gz").write_bytes(b"manual")
+    for i in range(1, 21):
+        (g.SNAPSHOTS / f"twh-2026-10-{i:02d}.tar.gz").write_bytes(b"old")
+    g.run(TODAY)
+    assert len(snapshots()) == g.KEEP and snapshots()[-1] == "twh-2026-11-01.tar.gz"
+    assert (g.SNAPSHOTS / "vault-2026-10-31.tar.gz").exists()
+
+
+def test_mass_deletion_alerts_and_keeps_good_snapshots(home, vault):
+    g.run(TODAY)
+    (vault / "TWH/Work/a.md").unlink()
+    (vault / "TWH/Work/b.md").unlink()
+    (vault / "TWH/Inbox/Work/c.md").unlink()
+
+    tomorrow = TODAY + dt.timedelta(days=1)
+    found = g.run(tomorrow)
+    assert "осталось 1 файлов из 4" in found[0]
+    assert snapshots() == ["twh-2026-11-01.tar.gz"]        # no snapshot of the damage
+    g.run(tomorrow)
+    assert "осталось 1" in home[0]
+
+
+def test_half_of_the_files_gone_is_still_fine(vault):
+    g.run(TODAY)
+    (vault / "TWH/Work/a.md").unlink()
+    (vault / "TWH/Work/b.md").unlink()
+    assert g.run(TODAY + dt.timedelta(days=1)) == []
+
+
+def test_owner_can_accept_a_deliberate_clean_up(vault):
+    g.run(TODAY)
+    for name in ("Work/a.md", "Work/b.md", "Inbox/Work/c.md"):
+        (vault / "TWH" / name).unlink()
+    tomorrow = TODAY + dt.timedelta(days=1)
+    assert g.run(tomorrow)                                 # alarm first
+    assert g.run(tomorrow, force_backup=True) == []
+    assert g.load_state()["twh_files"] == 1
+    assert g.run(tomorrow) == []
+
+
+def test_vanished_vault_folder_is_a_problem(vault):
+    import shutil
+
+    g.run(TODAY)
+    shutil.rmtree(vault / "TWH")
+    assert "осталось 0" in g.run(TODAY + dt.timedelta(days=1))[0]
+
+
+def test_failed_snapshot_is_reported_and_retried(vault, monkeypatch):
+    def broken(today, path):
+        raise OSError("disk full")
+
+    real = g.snapshot
+    monkeypatch.setattr(g, "snapshot", broken)
+    assert "снимок TWH не получился" in g.run(TODAY)[0]
+    monkeypatch.setattr(g, "snapshot", real)
+    assert g.run(TODAY) == [] and len(snapshots()) == 1
+
+
+def test_no_config_means_no_snapshot(home, monkeypatch):
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    fake_ssh(monkeypatch, archive("./bridge.db", "./env", "./google-sa.json"))
+    assert g.run(TODAY) == []
+    assert not g.SNAPSHOTS.exists()

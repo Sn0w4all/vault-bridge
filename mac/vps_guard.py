@@ -4,6 +4,9 @@ A dead server cannot report itself, so this check lives elsewhere. It alerts onc
 something breaks and once when it recovers, through a macOS notification and the "Тех"
 topic (the Mac talks to Telegram directly, so this works while the VPS is down). Once a
 day it also pulls a copy of what a rebuild needs: inbox DB, .env, Google key.
+
+Obsidian Sync carries a deletion to every device, so the guard also keeps daily snapshots of
+TWH and warns when most of its files vanish. Good snapshots then stay in place.
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -21,11 +25,15 @@ HOST = "root@5.39.253.253"
 REMOTE = "/opt/vault-bridge"
 HOME = Path.home() / ".vault-bridge"
 BACKUPS = HOME / "vps-backups"
+SNAPSHOTS = HOME / "vault-backups"
 STATE = HOME / "guard.json"
 ENV_FILE = Path(__file__).resolve().parent.parent / "vps" / ".env"
+CONFIG = Path(__file__).resolve().parent / "config.toml"
 
 KEEP = 14
 MIN_FREE_MB = 1024
+MAX_VAULT_LAG_MIN = 15
+MAX_DROP = 0.5
 # One failed hourly check may just be a Mac that woke up without network yet.
 FAILS_BEFORE_ALERT = 2
 REQUIRED = {"bridge.db", "env", "google-sa.json"}
@@ -74,6 +82,12 @@ def problems(status: dict[str, str] | None) -> list[str]:
     free = status.get("disk_free_mb", "")
     if free.isdigit() and int(free) < MIN_FREE_MB:
         found.append(f"на диске VPS осталось {free} МБ")
+    lag = status.get("vault_lag_min", "")
+    if lag.isdigit() and int(lag) > MAX_VAULT_LAG_MIN:
+        found.append(f"заметки не пишутся в волт уже {lag} мин")
+    errors = status.get("vault_sync_errors", "")
+    if errors.isdigit() and int(errors) > 0:
+        found.append(f"ошибок Obsidian Sync на сервере за час: {errors}")
     return found
 
 
@@ -101,6 +115,55 @@ def backup(today: dt.date) -> Path:
     for old in sorted(BACKUPS.glob("vps-*.tar.gz"))[:-KEEP]:
         old.unlink()
     return dest
+
+
+def vault_path(path: Path | None = None) -> Path | None:
+    try:
+        raw = tomllib.loads((path or CONFIG).read_text(encoding="utf-8"))
+        return Path(raw["vault"]).expanduser()
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+
+
+def twh_files(vault: Path) -> int:
+    return sum(p.is_file() and p.name != ".DS_Store" for p in (vault / "TWH").rglob("*"))
+
+
+def snapshot(today: dt.date, vault: Path) -> Path:
+    SNAPSHOTS.mkdir(parents=True, exist_ok=True)
+    SNAPSHOTS.chmod(0o700)
+    tmp = SNAPSHOTS / ".incoming"
+    try:
+        with tarfile.open(tmp, "w:gz") as tar:
+            tar.add(vault / "TWH", arcname="TWH",
+                    filter=lambda info: None if info.name.endswith(".DS_Store") else info)
+        tmp.chmod(0o600)
+        dest = SNAPSHOTS / f"twh-{today:%Y-%m-%d}.tar.gz"
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    for old in sorted(SNAPSHOTS.glob("twh-*.tar.gz"))[:-KEEP]:
+        old.unlink()
+    return dest
+
+
+def check_twh(state: dict[str, Any], today: dt.date, force: bool) -> str | None:
+    """Keep a daily snapshot, unless the vault looks damaged: it would push out good ones."""
+    vault = vault_path()
+    if vault is None:
+        return None
+    count, known = twh_files(vault), state.get("twh_files", 0)
+    if count < known * (1 - MAX_DROP) and not force:
+        return (f"в TWH осталось {count} файлов из {known}, снимки не обновляются. "
+                "Если это вы, запустите vps_guard.py --force-backup")
+    if count and (force or state.get("last_snapshot") != today.isoformat()):
+        try:
+            path = snapshot(today, vault)
+        except (OSError, tarfile.TarError) as exc:
+            return f"снимок TWH не получился: {str(exc)[:120]}"
+        state["last_snapshot"], state["twh_files"] = today.isoformat(), count
+        log(f"snapshot ok: {path.name}, {count} files, {path.stat().st_size} bytes")
+    return None
 
 
 def load_env(path: Path = ENV_FILE) -> dict[str, str]:
@@ -163,9 +226,9 @@ def run(today: dt.date, force_backup: bool = False) -> list[str]:
         except (subprocess.SubprocessError, OSError, tarfile.TarError, RuntimeError) as exc:
             found.append(f"бэкап не получился: {str(exc)[:120]}")
 
-    local = obsidian_problem()
-    if local:
-        found.append(local)
+    for local in (check_twh(state, today, force_backup), obsidian_problem()):
+        if local:
+            found.append(local)
 
     if found:
         state["fails"] = state.get("fails", 0) + 1
@@ -184,7 +247,8 @@ def run(today: dt.date, force_backup: bool = False) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--force-backup", action="store_true", help="pull a backup even if one exists today")
+    parser.add_argument("--force-backup", action="store_true",
+                        help="pull a backup and snapshot TWH now, accepting a drop in its files")
     args = parser.parse_args()
     run(dt.date.today(), args.force_backup)
     return 0

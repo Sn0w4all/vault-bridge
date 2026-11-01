@@ -13,6 +13,7 @@ All routes require ``Authorization: Bearer <API_TOKEN>``.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import hmac
 from pathlib import Path
 
@@ -38,8 +39,19 @@ async def _auth(request: web.Request, handler):  # type: ignore[no-untyped-def]
     return await handler(request)
 
 
+async def _vault_lag_min() -> int:
+    oldest = await db.oldest_undelivered()
+    if oldest is None:
+        return 0
+    age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(oldest)
+    return int(age.total_seconds() // 60)
+
+
 async def health(_: web.Request) -> web.Response:
-    return web.json_response({"ok": True, **(await db.stats())})
+    body = {"ok": True, **(await db.stats())}
+    if settings.vault_dir:  # /pending is empty now, so this is the only sign of a stuck write
+        body["vault_lag_min"] = await _vault_lag_min()
+    return web.json_response(body)
 
 
 async def pending(_: web.Request) -> web.Response:

@@ -7,14 +7,20 @@ middle of a job, an upgrade of an existing database, the life of a task over sev
 """
 import asyncio
 import datetime as dt
+import importlib.util
 import sqlite3
+import sys
+import time
+import types
 from collections.abc import AsyncGenerator
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramBadRequest
@@ -22,7 +28,8 @@ from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage, S
 from aiogram.types import Chat, Message, Update
 
 import main
-from bridge import db, gcal, handlers, llm, stt, tasks
+from bridge import db, gcal, handlers, llm, stt, tasks, vault
+from bridge.api import build_app
 from config import settings
 
 TZ = ZoneInfo("Europe/Moscow")
@@ -502,3 +509,211 @@ async def test_tasks_survive_a_backup_and_restore(env, tmp_path):
     assert t["status"] == "waiting" and t["reply_msg_id"]
     await env.tap("✅ Готово")                          # the old card still works
     assert await db.tasks_active("work") == []
+
+
+# --- the bot writes the vault (docs/migration-plan.md, stage 2) ---------------------------
+WORK_NOTES = settings.topic_work
+HEADERS = {"Authorization": f"Bearer {settings.api_token}"}
+
+
+@pytest.fixture
+async def writing(env, tmp_path, monkeypatch):
+    root = tmp_path / "vault"
+    monkeypatch.setattr(settings, "vault_dir", str(root))
+    monkeypatch.setattr(settings, "vault_uid", -1)
+    env.root = root
+    env.inbox = root / settings.vault_inbox
+    return env
+
+
+def note(env, msg_id: int, folder: str = "Work") -> Path:
+    return env.inbox / folder / f"2026-11-02_{msg_id}.md"
+
+
+async def queue(env) -> list[dict[str, Any]]:
+    async with TestClient(TestServer(build_app(env.bot))) as client:
+        return (await (await client.get("/pending", headers=HEADERS)).json())["records"]
+
+
+@pytest.mark.parametrize("topic,folder", [
+    (settings.topic_work, "Work"),
+    (settings.topic_personal, "Pers"),
+    (settings.topic_resources, "Files"),
+])
+async def test_message_reaches_the_vault_of_its_topic(writing, topic, folder):
+    await writing.write(5, topic, "мысль")
+    assert writing.tg.reactions(5) == ["✍"]             # stored, not in the vault yet
+
+    assert await vault.write_pending(writing.bot) == 1
+    text = note(writing, 5, folder).read_text()
+    assert "source: tg" in text and "compiled: false" in text and text.endswith("мысль\n")
+    assert writing.tg.reactions(5) == ["✍", "👌"]
+    assert await vault.write_pending(writing.bot) == 0
+
+
+async def test_tasks_and_reminders_stay_out_of_the_vault(writing):
+    await writing.write(5, WORK, "задача")
+    await writing.write(6, settings.topic_reminders, "завтра созвон")
+    assert await vault.write_pending(writing.bot) == 0
+    assert not writing.root.exists()
+
+
+async def test_voice_note_gets_its_text_later(writing):
+    await writing.speak(5, WORK_NOTES)
+    await vault.write_pending(writing.bot)
+    assert "🎙" not in note(writing, 5).read_text()
+    assert (writing.inbox / "Work/_files/5_voice_u5.ogg").is_file()
+
+    for row in await db.with_untranscribed():
+        await stt.process_row(writing.bot, row)
+    await vault.write_pending(writing.bot)
+    assert "🎙 сказанный текст" in note(writing, 5).read_text()
+    assert writing.tg.sent()[-1].text == "🎙 сказанный текст"
+
+
+async def test_edit_and_delete_rewrite_the_same_note(writing):
+    await writing.write(5, WORK_NOTES, "было")
+    await vault.write_pending(writing.bot)
+    path = note(writing, 5)
+    path.write_text(path.read_text().replace("compiled: false", "compiled: true"))  # Claude
+
+    await writing.edit(5, WORK_NOTES, "стало")
+    await vault.write_pending(writing.bot)
+    text = path.read_text()
+    assert "стало" in text and "было" not in text and "compiled: false" in text
+
+    original = writing.message(5, WORK_NOTES, "стало")
+    await writing.write(6, WORK_NOTES, "/del", reply_to_message=original)
+    await vault.write_pending(writing.bot)
+    text = path.read_text()
+    assert "deleted: true" in text and "стало" not in text
+    assert len(list((writing.inbox / "Work").glob("*.md"))) == 1
+
+
+async def test_attachments_small_big_and_album(writing):
+    photo = [{"file_id": "p", "file_unique_id": "u", "width": 1, "height": 1, "file_size": 100}]
+    big = {"file_id": "d", "file_unique_id": "v", "file_name": "film.mp4", "file_size": 6 << 20}
+    await writing.feed(message=writing.message(5, WORK_NOTES, photo=photo, caption="фото"))
+    await writing.feed(message=writing.message(6, WORK_NOTES, document=big))
+    await writing.feed(message=writing.message(7, WORK_NOTES, photo=photo, caption="раз", media_group_id="a"))
+    await writing.feed(message=writing.message(8, WORK_NOTES, photo=photo, media_group_id="a"))
+    await vault.write_pending(writing.bot)
+
+    assert "![[5_photo_u.jpg]]" in note(writing, 5).read_text()
+    assert (writing.inbox / "Work/_files/5_photo_u.jpg").is_file()
+    assert "больше лимита Obsidian Sync" in note(writing, 6).read_text()
+    assert not (writing.inbox / "Work/_files/6_film.mp4").exists()
+    album = note(writing, 7).read_text()
+    assert "tg_msg_ids: [7, 8]" in album and "![[8_photo_u.jpg]]" in album
+    assert not note(writing, 8).exists()
+
+
+async def test_mac_gets_an_empty_queue_while_the_bot_writes(writing, monkeypatch):
+    await writing.write(5, WORK_NOTES, "заметка")
+    assert await queue(writing) == []
+
+    monkeypatch.setattr(settings, "vault_dir", "")      # rollback: the Mac takes over
+    assert [r["msg_id"] for r in await queue(writing)] == [5]
+
+
+async def test_switching_on_writes_only_what_the_mac_has_not_taken(writing, monkeypatch):
+    target = settings.vault_dir
+    monkeypatch.setattr(settings, "vault_dir", "")
+    await writing.write(5, WORK_NOTES, "забрал Mac")
+    await writing.write(6, WORK_NOTES, "ждёт в очереди")
+    await db.ack([(GROUP, 5, 1)])
+
+    monkeypatch.setattr(settings, "vault_dir", target)
+    assert await vault.write_pending(writing.bot) == 1
+    assert not note(writing, 5).exists()
+    assert "ждёт в очереди" in note(writing, 6).read_text()
+
+
+async def test_unwritable_vault_keeps_the_note_and_shows_the_lag(writing):
+    writing.root.parent.mkdir(exist_ok=True)
+    writing.root.write_text("a file where the folder should be")
+    await writing.write(5, WORK_NOTES, "заметка")
+    assert await vault.write_pending(writing.bot) == 0
+    assert writing.tg.reactions(5) == ["✍"]             # no false receipt
+
+    async with TestClient(TestServer(build_app(writing.bot))) as client:
+        body = await (await client.get("/health", headers=HEADERS)).json()
+    assert body["pending"] == 1 and "vault_lag_min" in body
+
+    writing.root.unlink()                               # the disk is fixed
+    assert await vault.write_pending(writing.bot) == 1
+    assert writing.tg.reactions(5) == ["✍", "👌"]
+
+
+async def test_lag_counts_minutes_and_is_absent_without_the_vault(writing, monkeypatch):
+    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=20)).isoformat(timespec="seconds")
+    await db.upsert(chat_id=GROUP, msg_id=5, group_key="5", block="work", md="x", files=[],
+                    created_at=old, edited_at=None)
+
+    async def health() -> dict[str, Any]:
+        async with TestClient(TestServer(build_app(writing.bot))) as client:
+            return await (await client.get("/health", headers=HEADERS)).json()
+
+    assert 19 <= (await health())["vault_lag_min"] <= 21
+    monkeypatch.setattr(settings, "vault_dir", "")
+    assert "vault_lag_min" not in await health()
+
+
+async def test_crash_between_writing_and_marking_writes_the_same_file_again(writing, monkeypatch):
+    await writing.write(5, WORK_NOTES, "заметка")
+    real = db.ack
+    monkeypatch.setattr(db, "ack", AsyncMock(side_effect=RuntimeError("crash")))
+    with pytest.raises(RuntimeError):
+        await vault.write_pending(writing.bot)
+    first = note(writing, 5).read_text()
+
+    monkeypatch.setattr(db, "ack", real)
+    assert await vault.write_pending(writing.bot) == 1
+    assert note(writing, 5).read_text() == first
+    assert len(list((writing.inbox / "Work").glob("*.md"))) == 1
+    assert writing.tg.reactions(5) == ["✍", "👌"]
+
+
+def mac_pull(monkeypatch) -> Any:
+    """The Mac's note builder, without the packages only the Mac has."""
+    path = Path(__file__).resolve().parents[2] / "mac/vault_bridge/pull.py"
+    stubs = {"client": "BridgeClient", "config": "Config", "notes": "atomic_write"}
+    monkeypatch.setitem(sys.modules, "vault_bridge", types.ModuleType("vault_bridge"))
+    for name, attr in stubs.items():
+        stub = types.ModuleType(f"vault_bridge.{name}")
+        setattr(stub, attr, object)
+        monkeypatch.setitem(sys.modules, f"vault_bridge.{name}", stub)
+    spec = importlib.util.spec_from_file_location("mac_pull", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "mac_pull", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def record(msg_id=5, md="текст", deleted=False, files=(), edited=None):
+    return {"msg_id": msg_id, "md": md, "deleted": deleted, "files": list(files), "edited_at": edited,
+            "created_at": "2026-10-31T22:30:00+00:00", "link": f"https://t.me/c/777/{msg_id}"}
+
+
+@pytest.mark.parametrize("records", [
+    [record()],
+    [record(edited="2026-11-01T06:00:00+00:00")],
+    [record(deleted=True)],
+    [record(8, "второй"), record(7, "первый")],
+    [record(files=[{"name": "5_a.jpg", "size": 10, "status": "ok"}])],
+    [record(md="", files=[{"name": "5_b.pdf", "size": 30 << 20, "status": "too_big"}])],
+    [record(files=[{"name": "5_c.jpg", "size": 10, "status": "missing"}])],
+    [record(files=[{"name": "5_d.jpg", "size": 10, "status": "pending"}])],
+])
+def test_bot_and_mac_build_identical_notes(monkeypatch, records):
+    """After the switch the bot rewrites notes the Mac wrote: a difference makes duplicates."""
+    monkeypatch.setenv("TZ", settings.tz)
+    time.tzset()
+    try:
+        mac = mac_pull(monkeypatch)
+        assert vault.note_filename(records) == mac.note_filename(records)
+        assert vault.build_note("work", records) == mac.build_note("work", records)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

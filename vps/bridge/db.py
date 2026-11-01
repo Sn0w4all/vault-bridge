@@ -271,6 +271,16 @@ async def stats() -> dict[str, int]:
     return {"total": total or 0, "pending": waiting or 0}
 
 
+async def oldest_undelivered() -> str | None:
+    """When the oldest change that has not reached the vault was made."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute(
+            "SELECT MIN(COALESCE(edited_at, created_at)) FROM inbox WHERE version > delivered_version"
+        ) as cur:
+            row = await cur.fetchone()
+    return row[0] if row else None
+
+
 # --- reminders (topic → Google Calendar) ------------------------------------------------
 # status: new | retry (transient failure) | done | needs_info (asked the user) | failed | deleted
 _REMINDER_COLS = {"text", "voice", "status", "event_id", "title", "summary",

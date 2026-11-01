@@ -4,7 +4,8 @@
 |---|---|
 | [../README.md](../README.md) | установка и настройка |
 | [architecture.md](architecture.md) | компоненты, потоки, данные, надёжность, безопасность, эксплуатация |
-| [architecture.html](architecture.html) | схема текущего состояния и сценарии |
+| [architecture-c4.html](architecture-c4.html) | схемы C4 и sequence-диаграмма на каждый сценарий: начинать лучше с неё |
+| [architecture.html](architecture.html) | подробная схема текущего состояния, данные и сбои |
 | [architecture-proposed.html](architecture-proposed.html) | целевая схема и что меняется |
 | [wiki-build.html](wiki-build.html) | как собирается вики: вход, шаги, принципы, защита |
 | [migration-plan.md](migration-plan.md) | план и статус переноса синхронизации на VPS |

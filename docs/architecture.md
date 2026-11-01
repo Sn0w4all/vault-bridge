@@ -1,6 +1,6 @@
 # Vault Bridge: архитектура
 
-Состояние на 01.11.2026. Схема: [architecture.html](architecture.html). Целевая схема и план переноса: [architecture-proposed.html](architecture-proposed.html), [migration-plan.md](migration-plan.md).
+Состояние на 01.11.2026. Схемы C4 и сценарии: [architecture-c4.html](architecture-c4.html). Подробная схема: [architecture.html](architecture.html). Целевая схема и план переноса: [architecture-proposed.html](architecture-proposed.html), [migration-plan.md](migration-plan.md).
 
 ## Назначение
 

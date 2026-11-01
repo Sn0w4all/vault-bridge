@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en" data-theme="blueprint" data-mode="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Answer me with HTML 0.2.2">
+<title>Vault Bridge — схемы C4 и сценарии</title>
+<style>
+html[data-theme="blueprint"], html[data-theme="blueprint"][data-mode="light"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 0px;
+  --shadow: none;
+  --bw: 1.5px;
+  --head-font: var(--font-sans);
+  --bg: #f6f6f3;
+  --paper: #ffffff;
+  --ink: #16181d;
+  --ink-2: #4b5260;
+  --ink-3: #8b929e;
+  --line: #1d2026;
+  --line-2: #d6dae1;
+  --fill: #f3f5f8;
+  --accent: #1d5fbf;
+  --accent-bg: #e4ecf8;
+  --ok: #1d5fbf;
+  --ok-bg: #e4ecf8;
+  --err: #c62828;
+  --err-bg: #fbeaea;
+  --warn: #a8620a;
+  --warn-bg: #fdf3e2;
+  --head-bg: #16181d;
+  --head-fg: #ffffff;
+}
+html[data-theme="blueprint"][data-mode="dark"] {
+  --bg: #081322;
+  --paper: #0d1c31;
+  --ink: #e6edf7;
+  --ink-2: #a9b8cc;
+  --ink-3: #6b7f99;
+  --line: #c9d6e8;
+  --line-2: #23385a;
+  --fill: #12253f;
+  --accent: #6ea8ff;
+  --accent-bg: #16305a;
+  --ok: #6ea8ff;
+  --ok-bg: #16305a;
+  --err: #ff7070;
+  --err-bg: #3b1620;
+  --warn: #f0b14a;
+  --warn-bg: #3a2a10;
+  --head-bg: #e6edf7;
+  --head-fg: #081322;
+}
+@media (prefers-color-scheme: dark) {
+html[data-theme="blueprint"][data-mode="auto"] {
+  --bg: #081322;
+  --paper: #0d1c31;
+  --ink: #e6edf7;
+  --ink-2: #a9b8cc;
+  --ink-3: #6b7f99;
+  --line: #c9d6e8;
+  --line-2: #23385a;
+  --fill: #12253f;
+  --accent: #6ea8ff;
+  --accent-bg: #16305a;
+  --ok: #6ea8ff;
+  --ok-bg: #16305a;
+  --err: #ff7070;
+  --err-bg: #3b1620;
+  --warn: #f0b14a;
+  --warn-bg: #3a2a10;
+  --head-bg: #e6edf7;
+  --head-fg: #081322;
+}
+}
+
+html[data-theme="shadcn"], html[data-theme="shadcn"][data-mode="light"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 8px;
+  --shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+  --bw: 1px;
+  --head-font: var(--font-sans);
+  --bg: #fafafa;
+  --paper: #ffffff;
+  --ink: #09090b;
+  --ink-2: #71717a;
+  --ink-3: #a1a1aa;
+  --line: #e4e4e7;
+  --line-2: #f0f0f2;
+  --fill: #f4f4f5;
+  --accent: #2563eb;
+  --accent-bg: #eff6ff;
+  --ok: #16a34a;
+  --ok-bg: #f0fdf4;
+  --err: #dc2626;
+  --err-bg: #fef2f2;
+  --warn: #d97706;
+  --warn-bg: #fffbeb;
+  --head-bg: #18181b;
+  --head-fg: #fafafa;
+}
+html[data-theme="shadcn"][data-mode="dark"] {
+  --bg: #09090b;
+  --paper: #121215;
+  --ink: #fafafa;
+  --ink-2: #a1a1aa;
+  --ink-3: #71717a;
+  --line: #27272a;
+  --line-2: #1c1c1f;
+  --fill: #18181b;
+  --accent: #60a5fa;
+  --accent-bg: #172554;
+  --ok: #4ade80;
+  --ok-bg: #052e16;
+  --err: #f87171;
+  --err-bg: #450a0a;
+  --warn: #fbbf24;
+  --warn-bg: #451a03;
+  --head-bg: #fafafa;
+  --head-fg: #18181b;
+}
+@media (prefers-color-scheme: dark) {
+html[data-theme="shadcn"][data-mode="auto"] {
+  --bg: #09090b;
+  --paper: #121215;
+  --ink: #fafafa;
+  --ink-2: #a1a1aa;
+  --ink-3: #71717a;
+  --line: #27272a;
+  --line-2: #1c1c1f;
+  --fill: #18181b;
+  --accent: #60a5fa;
+  --accent-bg: #172554;
+  --ok: #4ade80;
+  --ok-bg: #052e16;
+  --err: #f87171;
+  --err-bg: #450a0a;
+  --warn: #fbbf24;
+  --warn-bg: #451a03;
+  --head-bg: #fafafa;
+  --head-fg: #18181b;
+}
+}
+
+/* Answer me with HTML base — 只引用主题变量，禁止写死颜色（主题 token 见 themes/index.js） */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-sans); font-size: 14px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+code, pre, kbd { font-family: var(--font-mono); }
+
+/* ── 工具栏 ─────────────────────────────── */
+.am-toolbar {
+  position: fixed; top: 12px; right: 12px; z-index: 10; display: flex; gap: 6px;
+}
+.am-btn {
+  font: 12px/1 var(--font-sans); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line-2); border-radius: var(--radius); padding: 7px 10px; cursor: pointer;
+}
+.am-btn:hover { border-color: var(--ink-3); }
+.am-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── 页头 ───────────────────────────────── */
+.am-head { margin: 0 0 20px; padding-right: 260px; }
+.am-head h1 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+.am-sub { margin: 4px 0 0; color: var(--ink-2); }
+.am-head-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.am-head-meta b { font-family: var(--font-mono); font-weight: 400; color: var(--ink-3); margin-right: 6px; }
+.am-intro { margin-top: 12px; max-width: 80ch; }
+
+/* ── sheet 图纸板 ────────────────────────── */
+.am-sheet { max-width: 1680px; margin: 0 auto; padding: 32px 28px 40px; }
+.am-frame { position: relative; }
+.am-grid {
+  display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 20px; align-items: start;
+}
+.am-ruler { display: none; }
+html[data-theme="blueprint"] .am-frame { border: 1px solid var(--line); padding: 30px; }
+html[data-theme="blueprint"] .am-frame::before {
+  content: ""; position: absolute; inset: 18px; border: 1px solid var(--line); pointer-events: none;
+}
+html[data-theme="blueprint"] .am-ruler {
+  display: flex; position: absolute; font: 10px/1 var(--font-mono); color: var(--ink-3);
+}
+.am-ruler span { flex: 1; display: flex; align-items: center; justify-content: center; }
+.am-ruler--top, .am-ruler--bottom { left: 18px; right: 18px; height: 18px; }
+.am-ruler--top { top: 0; }
+.am-ruler--bottom { bottom: 0; }
+.am-ruler--left, .am-ruler--right { top: 18px; bottom: 18px; width: 18px; flex-direction: column; }
+.am-ruler--left { left: 0; }
+.am-ruler--right { right: 0; }
+.am-ruler--top span + span, .am-ruler--bottom span + span { border-left: 1px solid var(--line); }
+.am-ruler--left span + span, .am-ruler--right span + span { border-top: 1px solid var(--line); }
+
+/* ── 面板 ───────────────────────────────── */
+.am-panel {
+  background: var(--paper); border: var(--bw) solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); min-width: 0; overflow: hidden;
+}
+.am-panel-head {
+  display: flex; align-items: stretch; gap: 0; border-bottom: var(--bw) solid var(--line); min-height: 34px;
+}
+.am-panel-id {
+  display: flex; align-items: center; justify-content: center; min-width: 34px; padding: 0 8px;
+  background: var(--head-bg); color: var(--head-fg); font-weight: 600; font-size: 14px;
+}
+html[data-theme="shadcn"] .am-panel-id { border-radius: 6px; min-width: 24px; height: 24px; margin: 9px 0 9px 14px; font-size: 12px; }
+html[data-theme="shadcn"] .am-panel-head { border-bottom-width: 1px; }
+.am-panel-head h2 { margin: 0; padding: 7px 12px; font-size: 15px; font-weight: 600; flex: 1; display: flex; align-items: center; }
+.am-panel-meta { align-self: center; padding: 0 12px; font: 11px/1.3 var(--font-mono); color: var(--ink-2); text-align: right; }
+.am-panel-body { padding: 14px 16px 16px; }
+.am-panel-body > * + * { margin-top: 12px; }
+
+/* ── Markdown 正文 ───────────────────────── */
+.am-md > :first-child { margin-top: 0; }
+.am-md > :last-child { margin-bottom: 0; }
+.am-md p { margin: 0 0 8px; }
+.am-md ul, .am-md ol { margin: 0 0 8px; padding-left: 20px; }
+.am-md li + li { margin-top: 3px; }
+.am-md h3, .am-md h4 { margin: 14px 0 6px; font-size: 13px; }
+.am-md a { color: var(--accent); }
+.am-md blockquote { margin: 0 0 8px; padding: 2px 12px; border-left: 3px solid var(--line-2); color: var(--ink-2); }
+.am-md :not(pre) > code { font-size: 0.9em; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+.am-md hr { border: 0; border-top: 1px solid var(--line-2); margin: 12px 0; }
+.am-md table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.am-md th {
+  text-align: left; font: 11px/1.3 var(--font-mono); color: var(--ink-2); font-weight: 400;
+  padding: 6px 10px; border-bottom: 1px solid var(--line-2);
+}
+.am-md td { padding: 7px 10px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+.am-md tbody tr:nth-child(even) td { background: var(--fill); }
+.am-table-wrap { overflow-x: auto; }
+.am-code {
+  margin: 0; padding: 12px 14px; background: var(--fill); border: 1px solid var(--line-2);
+  border-radius: var(--radius); overflow-x: auto; font-size: 12.5px; line-height: 1.5;
+}
+
+/* ── 状态徽章 ok / no / warn ──────────────── */
+.am-status { white-space: nowrap; font-weight: 500; }
+.am-status--ok { color: var(--ok); }
+.am-status--no { color: var(--err); }
+.am-status--warn { color: var(--warn); }
+.am-status-icon { display: inline-block; width: 1.1em; font-weight: 700; }
+
+/* ── callout ─────────────────────────────── */
+.am-callout {
+  border: 1px solid var(--line-2); border-left: 3px solid var(--accent); background: var(--accent-bg);
+  padding: 10px 14px; border-radius: var(--radius);
+}
+.am-callout--ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.am-callout--warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.am-callout--err { border-left-color: var(--err); background: var(--err-bg); }
+.am-callout-title { font-weight: 600; margin-bottom: 4px; }
+
+/* ── kv 标题栏格 ─────────────────────────── */
+.am-kv {
+  display: grid; grid-template-columns: repeat(var(--kv-cols, 2), minmax(0, 1fr)); margin: 0;
+  border-top: var(--bw) solid var(--line); border-left: var(--bw) solid var(--line);
+}
+.am-kv-cell { border-right: var(--bw) solid var(--line); border-bottom: var(--bw) solid var(--line); padding: 6px 10px 8px; min-width: 0; }
+.am-kv-cell--wide { grid-column: 1 / -1; }
+.am-kv dt { font: 11px/1.4 var(--font-mono); color: var(--ink-2); }
+.am-kv dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.am-kv-cell--wide dd { font-size: 17px; font-weight: 600; }
+html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var(--radius); overflow: hidden; }
+
+/* ── timeline ────────────────────────────── */
+.am-timeline { list-style: none; margin: 0; padding: 0; }
+.am-timeline--h { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); padding-top: 4px; }
+.am-timeline--h li { position: relative; text-align: center; padding: 0 6px; }
+.am-timeline--h li::before {
+  content: ""; position: absolute; top: 31px; left: 0; right: 0; border-top: var(--bw) solid var(--line);
+}
+.am-timeline--h li:first-child::before { left: 50%; }
+.am-timeline--h li:last-child::before { right: 50%; }
+.am-tl-when { display: block; font-size: 15px; font-weight: 500; height: 24px; }
+.am-tl-dot {
+  position: relative; display: block; width: 11px; height: 11px; margin: 2px auto 8px;
+  border: var(--bw) solid var(--line); border-radius: 50%; background: var(--paper);
+}
+.am-tl-item--hi .am-tl-dot { background: var(--accent); border-color: var(--accent); }
+.am-tl-title { display: block; font-size: 12.5px; font-weight: 500; }
+.am-tl-text { display: block; font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+.am-timeline--v li { position: relative; padding: 0 0 14px 22px; }
+.am-timeline--v li::before { content: ""; position: absolute; left: 5px; top: 6px; bottom: -6px; border-left: var(--bw) solid var(--line-2); }
+.am-timeline--v li:last-child::before { display: none; }
+.am-timeline--v .am-tl-dot { position: absolute; left: 0; top: 4px; margin: 0; }
+.am-timeline--v .am-tl-when { display: inline; height: auto; font: 12px var(--font-mono); color: var(--ink-2); margin-right: 8px; }
+.am-timeline--v .am-tl-title { display: inline; font-size: 14px; }
+.am-timeline--v .am-tl-text { margin-top: 2px; }
+
+/* ── annot 句子标注 ──────────────────────── */
+.am-annot + .am-annot { border-top: 1px solid var(--line-2); padding-top: 12px; }
+.am-annot-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.am-annot-meta { font: 11px var(--font-mono); font-weight: 400; color: var(--ink-2); }
+.am-annot-scroll { overflow-x: auto; }
+.am-annot-line {
+  position: relative; display: inline-block; white-space: pre; font: 14px/1.6 var(--font-mono);
+  padding-bottom: calc(var(--rows, 0) * 17px + 14px);
+}
+.am-annot-line--wrap { display: block; white-space: normal; padding-bottom: 10px; }
+.am-annot-line--wrap .am-seg { white-space: nowrap; }
+.am-seg { position: relative; }
+.am-seg::after {
+  content: ""; position: absolute; left: 1px; right: 1px; top: calc(100% + 1px); height: 5px;
+  border: 1px solid var(--accent); border-top: 0;
+}
+.am-seg-n {
+  position: absolute; left: 0; top: calc(100% + 8px + var(--row, 0) * 17px);
+  font: 11px/16px var(--font-sans); color: var(--accent); white-space: nowrap;
+}
+.am-seg--err { color: var(--err); }
+.am-seg--err::after { border-color: var(--err); }
+.am-seg--err .am-seg-n { color: var(--err); }
+.am-annot-caption { font-size: 12px; color: var(--ink-2); }
+
+/* ── limits 限值条 ───────────────────────── */
+.am-lim + .am-lim { margin-top: 14px; }
+.am-lim-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 4px; }
+.am-lim-val { font: 12px var(--font-mono); color: var(--accent); white-space: nowrap; }
+.am-lim-track { position: relative; height: 12px; border: 1px solid var(--line-2); background: var(--fill); border-radius: calc(var(--radius) / 2); }
+.am-lim-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-bg); border-right: 1px solid var(--accent); }
+.am-lim-mark { position: absolute; top: -4px; bottom: -4px; border-left: 2px solid var(--accent); }
+.am-lim.is-over .am-lim-fill { background: var(--err-bg); border-right-color: var(--err); }
+.am-lim.is-over .am-lim-val { color: var(--err); }
+.am-lim-ticks { position: relative; height: 16px; font: 10px/16px var(--font-mono); color: var(--ink-3); }
+.am-lim-ticks span { position: absolute; transform: translateX(-50%); }
+.am-lim-ticks span:first-child { transform: none; }
+.am-lim-note { font-size: 11px; color: var(--ink-2); margin-left: 6px; }
+
+/* ── tree 结构树 ─────────────────────────── */
+.am-tree { font-size: 13px; }
+.am-tree-root { display: flex; justify-content: center; position: relative; padding-bottom: 18px; }
+.am-tree-root::after { content: ""; position: absolute; bottom: 0; left: 50%; height: 18px; border-left: var(--bw) solid var(--line); }
+.am-tree-root--solo { padding-bottom: 12px; }
+.am-tree-root--solo::after { display: none; }
+.am-tree-box {
+  border: var(--bw) solid var(--line); background: var(--paper); padding: 6px 14px; text-align: center;
+  border-radius: var(--radius); font-weight: 600;
+}
+.am-tree-box small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
+.am-tree-box--root { background: var(--accent-bg); font-size: 15px; padding: 8px 28px; }
+.am-tree-cols { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.am-tree-col { position: relative; padding: 18px 8px 0; min-width: 0; }
+.am-tree-col::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: var(--bw) solid var(--line); }
+.am-tree-col:first-child::before { left: 50%; }
+.am-tree-col:last-child::before { right: 50%; }
+.am-tree-col::after { content: ""; position: absolute; top: 0; left: 50%; height: 18px; border-left: var(--bw) solid var(--line); }
+.am-tree-list, .am-tree-list ul { list-style: none; margin: 0; padding: 0; }
+.am-tree-col > .am-tree-list { margin: 8px 0 0 14px; }
+.am-tree-list ul { margin-left: 16px; }
+.am-tree-list li { position: relative; padding: 3px 0 3px 18px; }
+.am-tree-list li::before { content: ""; position: absolute; left: 0; top: 0.95em; width: 12px; border-top: 1px solid var(--ink-3); }
+.am-tree-list li::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--ink-3); }
+.am-tree-list li:last-child::after { bottom: auto; height: 0.95em; }
+.am-tree-tag { font: 11px var(--font-mono); color: var(--ink-3); margin-right: 4px; }
+.am-tree code { font: 12px var(--font-mono); }
+.am-tree-sub { display: block; font-size: 11.5px; color: var(--ink-2); }
+.am-tree-hi > .am-tree-label { color: var(--accent); font-weight: 600; }
+
+/* ── 图（flow / sequence）───────────────── */
+.am-diagram { margin: 0; overflow-x: auto; text-align: center; }
+.am-diagram svg { max-width: 100%; height: auto; font-family: var(--font-sans); }
+.am-diagram text { fill: var(--ink); font-size: 13px; }
+.am-node-shape { fill: var(--paper); stroke: var(--line); stroke-width: var(--bw); }
+.am-node--hi .am-node-shape { fill: var(--accent-bg); stroke: var(--accent); }
+.am-node--hi text { fill: var(--accent); font-weight: 600; }
+.am-edge { fill: none; stroke: var(--ink-2); stroke-width: 1.3; }
+.am-edge--dashed { stroke-dasharray: 5 4; }
+.am-arrow { fill: var(--ink-2); }
+.am-edge-label rect { fill: var(--paper); }
+.am-diagram .am-edge-label text { fill: var(--accent); font-size: 11.5px; }
+.am-cluster { fill: var(--fill); stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 4 3; }
+.am-diagram .am-cluster-label { fill: var(--ink-2); font: 11px var(--font-mono); }
+.am-lifeline { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.am-actor { fill: var(--paper); stroke: var(--line); stroke-width: var(--bw); }
+.am-note { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1; }
+.am-diagram .am-step { fill: var(--ink-3); font: 10px var(--font-mono); }
+
+/* ── doc 线性讲解 ────────────────────────── */
+.am-doc { max-width: 1120px; margin: 0 auto; padding: 40px 28px 64px; }
+.am-doc-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
+.am-doc-layout--notoc { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+.am-toc { position: sticky; top: 24px; font-size: 13px; }
+.am-toc a { display: block; color: var(--ink-2); text-decoration: none; padding: 4px 0 4px 10px; border-left: 2px solid var(--line-2); }
+.am-toc a:hover { color: var(--ink); border-left-color: var(--accent); }
+.am-doc-body > .am-panel + .am-panel { margin-top: 20px; }
+
+/* ── 响应式与打印 ─────────────────────────── */
+@media (max-width: 1100px) {
+  .am-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .am-grid > .am-panel { grid-column: auto !important; }
+  .am-grid > .am-panel.am-span-wide { grid-column: 1 / -1 !important; }
+}
+@media (max-width: 760px) {
+  .am-sheet, .am-doc { padding: 56px 12px 24px; }
+  .am-head { padding-right: 0; }
+  .am-grid { grid-template-columns: minmax(0, 1fr); }
+  .am-grid > .am-panel.am-span-wide { grid-column: auto !important; }
+  html[data-theme="blueprint"] .am-frame { padding: 0; border: 0; }
+  html[data-theme="blueprint"] .am-frame::before, html[data-theme="blueprint"] .am-ruler { display: none; }
+  .am-doc-layout { grid-template-columns: minmax(0, 1fr); }
+  .am-toc { position: static; }
+  .am-timeline--h { grid-template-columns: minmax(0, 1fr); }
+  .am-tree-cols { grid-template-columns: minmax(0, 1fr); }
+}
+.am-colophon { text-align: center; padding: 0 0 28px; font: 11px var(--font-mono); color: var(--ink-3); }
+
+@media print {
+  .am-toolbar { display: none; }
+  body { background: var(--paper); }
+  .am-panel { break-inside: avoid; box-shadow: none; }
+}
+.am-panel--bare { border: 0; background: transparent; box-shadow: none; }
+.am-panel--bare > .am-panel-body { padding: 0; }
+.am-panel--bare .am-kv { background: var(--paper); }
+
+</style>
+</head>
+<body>
+<div class="am-toolbar">
+<button class="am-btn" type="button" data-am="theme" data-labels="{&quot;blueprint&quot;:&quot;Theme: Blueprint&quot;,&quot;shadcn&quot;:&quot;Theme: Cards&quot;}">Theme: Blueprint</button>
+<button class="am-btn" type="button" data-am="mode" data-labels="{&quot;auto&quot;:&quot;Mode: Auto&quot;,&quot;light&quot;:&quot;Mode: Light&quot;,&quot;dark&quot;:&quot;Mode: Dark&quot;}">Mode: Auto</button>
+<button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
+</div>
+<main class="am-doc">
+<header class="am-head"><h1>Vault Bridge — схемы C4 и сценарии</h1><p class="am-sub">Структура системы и последовательность шагов в каждом сценарии</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>этап 2 переноса включён</span></div><div class="am-intro am-md"><div class="am-md"><p>Сначала идут две схемы C4: система целиком и программы внутри неё. Затем для каждого сценария показана sequence-диаграмма: кто и в каком порядке обменивается сообщениями. Подробное описание: <a href="architecture.md">architecture.md</a>.</p>
+</div></div></header>
+<div class="am-doc-layout">
+<nav class="am-toc" aria-label="目录"><a href="#panel-A">A · C4, уровень 1. Контекст системы</a><a href="#panel-B">B · C4, уровень 2. Контейнеры</a><a href="#panel-C">C · Сценарий 1. Сохранить мысль, ссылку или файл</a><a href="#panel-D">D · Сценарий 2. Сборка вики</a><a href="#panel-E">E · Сценарий 3. Опубликовать заметку из Obsidian</a><a href="#panel-F">F · Сценарий 4. Продиктовать</a><a href="#panel-G">G · Сценарий 5. Поставить напоминание</a><a href="#panel-H">H · Сценарий 6. Исправить или удалить напоминание</a><a href="#panel-I">I · Сценарий 7. Удалить запись</a><a href="#panel-J">J · Сценарий 8. Узнать состояние</a><a href="#panel-K">K · Сценарий 9. Завести задачу</a><a href="#panel-L">L · Сценарий 10. Закрыть или перенести задачу</a><a href="#panel-M">M · Сценарий 11. Посмотреть список</a><a href="#panel-N">N · Сценарий 12. Получить план на день</a></nav><div class="am-doc-body">
+<section class="am-panel" id="panel-A">
+<header class="am-panel-head"><span class="am-panel-id">A</span><h2>C4, уровень 1. Контекст системы</h2><span class="am-panel-meta">кто пользуется и с чем связана</span></header>
+<div class="am-panel-body"><style>
+.c4{width:100%;height:auto;display:block;color:inherit}
+.c4 text{font-family:inherit;dominant-baseline:central;text-anchor:middle}
+.c4 .th{font-size:14px;font-weight:600}.c4 .ts{font-size:12px}
+.c4 .left{text-anchor:start;fill:currentColor}
+.c4 .p rect{fill:#EEEDFE;stroke:#534AB7}.c4 .p .th{fill:#3C3489}.c4 .p .ts{fill:#534AB7}
+.c4 .g rect{fill:#F1EFE8;stroke:#5F5E5A}.c4 .g .th{fill:#444441}.c4 .g .ts{fill:#5F5E5A}
+.c4 .t rect{fill:#E1F5EE;stroke:#0F6E56}.c4 .t .th{fill:#085041}.c4 .t .ts{fill:#0F6E56}
+.c4 .a{fill:none;stroke:#888780;stroke-width:1.5}
+.c4 .c{fill:none;stroke:#888780;stroke-width:1.2;stroke-dasharray:4 4}
+.c4 .b{fill:none;stroke:#888780;stroke-width:1;stroke-dasharray:6 4}
+.c4key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:8px}
+</style>
+<svg class="c4" viewBox="0 0 680 340" role="img" aria-label="Владелец работает с Vault Bridge, система связана с Telegram, Obsidian Sync, Anthropic API и Google Calendar">
+<defs><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="t"><rect x="250" y="30" width="180" height="56" rx="8"/><text class="th" x="340" y="48">Вы</text><text class="ts" x="340" y="68">Пишете с iPhone и Mac</text></g>
+<line x1="340" y1="86" x2="340" y2="128" class="a" marker-end="url(#m)"/>
+<g class="p"><rect x="180" y="130" width="320" height="56" rx="8"/><text class="th" x="340" y="148">Vault Bridge</text><text class="ts" x="340" y="168">Заметки, вики, напоминания, задачи</text></g>
+<path d="M340 186 L340 216 L105 216 L105 254" class="a" marker-end="url(#m)"/>
+<path d="M340 216 L255 216 L255 254" class="a" marker-end="url(#m)"/>
+<path d="M340 216 L405 216 L405 254" class="a" marker-end="url(#m)"/>
+<path d="M340 216 L555 216 L555 254" class="a" marker-end="url(#m)"/>
+<g class="g"><rect x="40" y="256" width="130" height="56" rx="8"/><text class="th" x="105" y="274">Telegram</text><text class="ts" x="105" y="294">Темы группы</text></g>
+<g class="g"><rect x="190" y="256" width="130" height="56" rx="8"/><text class="th" x="255" y="274">Obsidian Sync</text><text class="ts" x="255" y="294">Облако волта</text></g>
+<g class="g"><rect x="340" y="256" width="130" height="56" rx="8"/><text class="th" x="405" y="274">Anthropic API</text><text class="ts" x="405" y="294">Разбор, вики</text></g>
+<g class="g"><rect x="490" y="256" width="130" height="56" rx="8"/><text class="th" x="555" y="274">Google Calendar</text><text class="ts" x="555" y="294">События</text></g>
+</svg></div>
+</section>
+<section class="am-panel" id="panel-B">
+<header class="am-panel-head"><span class="am-panel-id">B</span><h2>C4, уровень 2. Контейнеры</h2><span class="am-panel-meta">какие программы где запущены</span></header>
+<div class="am-panel-body"><svg class="c4" viewBox="0 0 680 540" role="img" aria-label="На VPS работают бот, распознавание, папка TWH и клиент ob. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian">
+<g class="g"><rect x="40" y="24" width="130" height="50" rx="8"/><text class="th" x="105" y="40">Telegram</text><text class="ts" x="105" y="58">Темы группы</text></g>
+<g class="g"><rect x="190" y="24" width="130" height="50" rx="8"/><text class="th" x="255" y="40">Anthropic API</text><text class="ts" x="255" y="58">Модель Haiku</text></g>
+<g class="g"><rect x="340" y="24" width="130" height="50" rx="8"/><text class="th" x="405" y="40">Google Calendar</text><text class="ts" x="405" y="58">События</text></g>
+<g class="g"><rect x="490" y="24" width="130" height="50" rx="8"/><text class="th" x="555" y="40">Obsidian Sync</text><text class="ts" x="555" y="58">Облако волта</text></g>
+<rect x="40" y="112" width="600" height="152" rx="12" class="b"/>
+<text class="th left" x="380" y="134">KZ VPS, Docker</text>
+<path d="M105 76 L105 150" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M180 150 L180 88 L255 88 L255 76" class="a" marker-end="url(#m)"/>
+<path d="M200 150 L200 98 L405 98 L405 76" class="a" marker-end="url(#m)"/>
+<path d="M560 150 L560 76" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<g class="p"><rect x="60" y="152" width="150" height="56" rx="8"/><text class="th" x="135" y="170">Бот</text><text class="ts" x="135" y="190">aiogram, SQLite</text></g>
+<g class="p"><rect x="235" y="152" width="120" height="56" rx="8"/><text class="th" x="295" y="170">Распознавание</text><text class="ts" x="295" y="190">GigaAM</text></g>
+<g class="p"><rect x="380" y="152" width="120" height="56" rx="8"/><text class="th" x="440" y="170">Папка TWH</text><text class="ts" x="440" y="190">Том vault-data</text></g>
+<g class="p"><rect x="520" y="152" width="105" height="56" rx="8"/><text class="th" x="572" y="170">Клиент ob</text><text class="ts" x="572" y="190">Sync-клиент</text></g>
+<line x1="210" y1="180" x2="233" y2="180" class="a" marker-end="url(#m)"/>
+<line x1="500" y1="180" x2="518" y2="180" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M170 208 L170 226 L440 226 L440 210" class="a" marker-end="url(#m)"/>
+<path d="M414 330 L414 242 L150 242 L150 210" class="a" marker-end="url(#m)"/>
+<path d="M268 330 L268 266" class="c" marker-end="url(#m)"/>
+<rect x="40" y="296" width="600" height="112" rx="12" class="b"/>
+<text class="th left" x="300" y="314">Mac</text>
+<g class="t"><rect x="56" y="330" width="132" height="56" rx="8"/><text class="th" x="122" y="348">Клиент Telegram</text><text class="ts" x="122" y="368">Приложение</text></g>
+<g class="p"><rect x="202" y="330" width="132" height="56" rx="8"/><text class="th" x="268" y="348">Контроль</text><text class="ts" x="268" y="368">Проверки, снимки</text></g>
+<g class="p"><rect x="348" y="330" width="132" height="56" rx="8"/><text class="th" x="414" y="348">Синк и вики</text><text class="ts" x="414" y="368">launchd, claude -p</text></g>
+<g class="t"><rect x="494" y="330" width="132" height="56" rx="8"/><text class="th" x="560" y="348">Obsidian</text><text class="ts" x="560" y="368">Волт, редактор</text></g>
+<line x1="482" y1="358" x2="492" y2="358" class="a"/>
+<rect x="40" y="428" width="600" height="96" rx="12" class="b"/>
+<text class="th left" x="316" y="476">iPhone</text>
+<g class="t"><rect x="56" y="448" width="170" height="56" rx="8"/><text class="th" x="141" y="466">Клиент Telegram</text><text class="ts" x="141" y="486">Приложение</text></g>
+<g class="t"><rect x="454" y="448" width="172" height="56" rx="8"/><text class="th" x="540" y="466">Obsidian</text><text class="ts" x="540" y="486">Волт, редактор</text></g>
+<path d="M38 49 L20 49 L20 476 L54 476" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M20 358 L54 358" class="a" marker-end="url(#m)"/>
+<path d="M622 49 L660 49 L660 476 L628 476" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M660 358 L628 358" class="a" marker-end="url(#m)"/>
+</svg>
+<div class="c4key"><span>Бирюзовый: приложения на устройствах</span><span>Фиолетовый: части системы</span><span>Серый: внешние сервисы</span><span>Пунктирная рамка: машина</span><span>Пунктирная линия: контроль</span></div></div>
+</section>
+<section class="am-panel" id="panel-C">
+<header class="am-panel-head"><span class="am-panel-id">C</span><h2>Сценарий 1. Сохранить мысль, ссылку или файл</h2><span class="am-panel-meta">тема Работа, Личное или Файлы</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 879 502" width="879" height="502" role="img" aria-label="时序图：Вы、Бот、Папка TWH、ob、Sync、Mac и iPhone" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="498"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="166" y1="42" x2="166" y2="498"/><rect class="am-actor" x="124" y="8" width="84" height="34" rx="2"/><text x="166" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="401.2" y1="42" x2="401.2" y2="498"/><rect class="am-actor" x="352.6" y="8" width="97.2" height="34" rx="2"/><text x="401.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Папка TWH</text><line class="am-lifeline" x1="554.8" y1="42" x2="554.8" y2="498"/><rect class="am-actor" x="512.8" y="8" width="84" height="34" rx="2"/><text x="554.8" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">ob</text><line class="am-lifeline" x1="666.8" y1="42" x2="666.8" y2="498"/><rect class="am-actor" x="624.8" y="8" width="84" height="34" rx="2"/><text x="666.8" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Sync</text><line class="am-lifeline" x1="810.7" y1="42" x2="810.7" y2="498"/><rect class="am-actor" x="755.2" y="8" width="110.9" height="34" rx="2"/><text x="810.7" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Mac и iPhone</text><text x="110" y="70" text-anchor="middle">пост в тему</text><path class="am-edge" d="M54,80 L164,80" marker-end="url(#am1-arrow)"/><text x="206" y="108" dominant-baseline="central">сохранить в SQLite</text><path class="am-edge" d="M166,104 H196 V124 H168" marker-end="url(#am1-arrow)"/><text x="110" y="158" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M166,168 L56,168" marker-end="url(#am1-arrow)"/><rect class="am-note" x="98.4" y="192" width="135.2" height="28" rx="2"/><text x="166" y="206" text-anchor="middle" dominant-baseline="central" font-size="12">цикл раз в 5 секунд</text><text x="283.6" y="242" text-anchor="middle">заметка в Inbox, запись атомарно</text><path class="am-edge" d="M166,252 L399.2,252" marker-end="url(#am1-arrow)"/><text x="110" y="282" text-anchor="middle">реакция 👌</text><path class="am-edge am-edge--dashed" d="M166,292 L56,292" marker-end="url(#am1-arrow)"/><text x="478" y="322" text-anchor="middle">заметить новый файл</text><path class="am-edge" d="M554.8,332 L403.2,332" marker-end="url(#am1-arrow)"/><text x="610.8" y="362" text-anchor="middle">выгрузить</text><path class="am-edge" d="M554.8,372 L664.8,372" marker-end="url(#am1-arrow)"/><text x="738.7" y="402" text-anchor="middle">заметка в Obsidian</text><path class="am-edge" d="M666.8,412 L808.7,412" marker-end="url(#am1-arrow)"/><rect class="am-note" x="639.2" y="436" width="199" height="44" rx="2"/><text x="738.7" y="450" text-anchor="middle" dominant-baseline="central" font-size="12">устройство выключено, значит</text><text x="738.7" y="466" text-anchor="middle" dominant-baseline="central" font-size="12">заметка ждёт в облаке</text></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-D">
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>Сценарий 2. Сборка вики</h2><span class="am-panel-meta">на Mac раз в сутки</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 814 402" width="814" height="402" role="img" aria-label="时序图：launchd、Синк、Obsidian、Claude、Бот" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="398"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">launchd</text><line class="am-lifeline" x1="197.2" y1="42" x2="197.2" y2="398"/><rect class="am-actor" x="155.2" y="8" width="84" height="34" rx="2"/><text x="197.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Синк</text><line class="am-lifeline" x1="445.9" y1="42" x2="445.9" y2="398"/><rect class="am-actor" x="403.9" y="8" width="84" height="34" rx="2"/><text x="445.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Obsidian</text><line class="am-lifeline" x1="647.5" y1="42" x2="647.5" y2="398"/><rect class="am-actor" x="605.5" y="8" width="84" height="34" rx="2"/><text x="647.5" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Claude</text><line class="am-lifeline" x1="759.5" y1="42" x2="759.5" y2="398"/><rect class="am-actor" x="717.5" y="8" width="84" height="34" rx="2"/><text x="759.5" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><text x="125.6" y="70" text-anchor="middle">запуск после 07:00</text><path class="am-edge" d="M54,80 L195.2,80" marker-end="url(#am2-arrow)"/><text x="321.5" y="110" text-anchor="middle">новые записи и изменённые заметки</text><path class="am-edge" d="M197.2,120 L443.9,120" marker-end="url(#am2-arrow)"/><text x="237.2" y="148" dominant-baseline="central">снимок Wiki</text><path class="am-edge" d="M197.2,144 H227.2 V164 H199.2" marker-end="url(#am2-arrow)"/><text x="422.4" y="198" text-anchor="middle">claude -p, пачка источников</text><path class="am-edge" d="M197.2,208 L645.5,208" marker-end="url(#am2-arrow)"/><text x="546.7" y="238" text-anchor="middle">страницы Wiki, compiled true</text><path class="am-edge" d="M647.5,248 L447.9,248" marker-end="url(#am2-arrow)"/><text x="422.4" y="278" text-anchor="middle">строка ГОТОВО</text><path class="am-edge am-edge--dashed" d="M647.5,288 L199.2,288" marker-end="url(#am2-arrow)"/><text x="478.4" y="318" text-anchor="middle">отчёт в тему Тех</text><path class="am-edge" d="M197.2,328 L757.5,328" marker-end="url(#am2-arrow)"/><rect class="am-note" x="425.9" y="352" width="241.7" height="28" rx="2"/><text x="546.7" y="366" text-anchor="middle" dominant-baseline="central" font-size="12">Sync разносит вики по устройствам</text></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-E">
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>Сценарий 3. Опубликовать заметку из Obsidian</h2><span class="am-panel-meta">сейчас с Mac, на этапе 3 с VPS</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 929 412" width="929" height="412" role="img" aria-label="时序图：Вы、Obsidian、Синк、Бот、Telegram" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="408"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="170.9" y1="42" x2="170.9" y2="408"/><rect class="am-actor" x="128.9" y="8" width="84" height="34" rx="2"/><text x="170.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Obsidian</text><line class="am-lifeline" x1="364.8" y1="42" x2="364.8" y2="408"/><rect class="am-actor" x="322.8" y="8" width="84" height="34" rx="2"/><text x="364.8" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Синк</text><line class="am-lifeline" x1="646.4" y1="42" x2="646.4" y2="408"/><rect class="am-actor" x="604.4" y="8" width="84" height="34" rx="2"/><text x="646.4" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="873.3" y1="42" x2="873.3" y2="408"/><rect class="am-actor" x="830.6" y="8" width="85.5" height="34" rx="2"/><text x="873.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Telegram</text><text x="112.5" y="70" text-anchor="middle">заметка в TWH</text><path class="am-edge" d="M54,80 L168.9,80" marker-end="url(#am3-arrow)"/><line class="am-lifeline" x1="12" y1="114" x2="916" y2="114"/><rect class="am-actor" x="420.2" y="104" width="87.7" height="20" rx="2"/><text x="464" y="114" text-anchor="middle" dominant-baseline="central" font-size="12">раз в сутки</text><text x="267.8" y="144" text-anchor="middle">найти изменения по sha256</text><path class="am-edge" d="M364.8,154 L172.9,154" marker-end="url(#am3-arrow)"/><text x="404.8" y="182" dominant-baseline="central">Markdown в HTML, части до 3900</text><text x="404.8" y="198" dominant-baseline="central">символов</text><path class="am-edge" d="M364.8,178 H394.8 V198 H366.8" marker-end="url(#am3-arrow)"/><text x="505.6" y="244" text-anchor="middle">send или edit через SSH-туннель</text><path class="am-edge" d="M364.8,254 L644.4,254" marker-end="url(#am3-arrow)"/><text x="759.8" y="284" text-anchor="middle">новый пост или правка прежнего</text><path class="am-edge" d="M646.4,294 L871.3,294" marker-end="url(#am3-arrow)"/><text x="505.6" y="324" text-anchor="middle">номер сообщения</text><path class="am-edge am-edge--dashed" d="M646.4,334 L366.8,334" marker-end="url(#am3-arrow)"/><text x="404.8" y="362" dominant-baseline="central">запомнить sha256 и номер</text><path class="am-edge" d="M364.8,358 H394.8 V378 H366.8" marker-end="url(#am3-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-F">
+<header class="am-panel-head"><span class="am-panel-id">F</span><h2>Сценарий 4. Продиктовать</h2><span class="am-panel-meta">голосовое или кружок в теме заметок</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 656 490" width="656" height="490" role="img" aria-label="时序图：Вы、Бот、stt、Папка TWH" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am4-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="486"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="189.6" y1="42" x2="189.6" y2="486"/><rect class="am-actor" x="147.6" y="8" width="84" height="34" rx="2"/><text x="189.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="476.7" y1="42" x2="476.7" y2="486"/><rect class="am-actor" x="434.7" y="8" width="84" height="34" rx="2"/><text x="476.7" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">stt</text><line class="am-lifeline" x1="595.3" y1="42" x2="595.3" y2="486"/><rect class="am-actor" x="546.7" y="8" width="97.2" height="34" rx="2"/><text x="595.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Папка TWH</text><text x="121.8" y="70" text-anchor="middle">голосовое в тему</text><path class="am-edge" d="M54,80 L187.6,80" marker-end="url(#am4-arrow)"/><text x="229.6" y="108" dominant-baseline="central">скачать файл, сохранить в SQLite</text><path class="am-edge" d="M189.6,104 H219.6 V124 H191.6" marker-end="url(#am4-arrow)"/><text x="121.8" y="158" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M189.6,168 L56,168" marker-end="url(#am4-arrow)"/><text x="392.5" y="198" text-anchor="middle">заметка с файлом</text><path class="am-edge" d="M189.6,208 L593.3,208" marker-end="url(#am4-arrow)"/><text x="333.2" y="238" text-anchor="middle">имя файла</text><path class="am-edge" d="M189.6,248 L474.7,248" marker-end="url(#am4-arrow)"/><rect class="am-note" x="392.7" y="272" width="168.1" height="28" rx="2"/><text x="476.7" y="286" text-anchor="middle" dominant-baseline="central" font-size="12">GigaAM, около 13 секунд</text><text x="333.2" y="322" text-anchor="middle">текст</text><path class="am-edge am-edge--dashed" d="M476.7,332 L191.6,332" marker-end="url(#am4-arrow)"/><text x="229.6" y="360" dominant-baseline="central">текст в SQLite, версия плюс один</text><path class="am-edge" d="M189.6,356 H219.6 V376 H191.6" marker-end="url(#am4-arrow)"/><text x="392.5" y="410" text-anchor="middle">переписать заметку с текстом</text><path class="am-edge" d="M189.6,420 L593.3,420" marker-end="url(#am4-arrow)"/><text x="121.8" y="450" text-anchor="middle">ответ с текстом 🎙</text><path class="am-edge am-edge--dashed" d="M189.6,460 L56,460" marker-end="url(#am4-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-G">
+<header class="am-panel-head"><span class="am-panel-id">G</span><h2>Сценарий 5. Поставить напоминание</h2><span class="am-panel-meta">тема 48</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 630 634" width="630" height="634" role="img" aria-label="时序图：Вы、Бот、Haiku、Календарь" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am5-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="630"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="248.6" y1="42" x2="248.6" y2="630"/><rect class="am-actor" x="206.6" y="8" width="84" height="34" rx="2"/><text x="248.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="453.6" y1="42" x2="453.6" y2="630"/><rect class="am-actor" x="411.6" y="8" width="84" height="34" rx="2"/><text x="453.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Haiku</text><line class="am-lifeline" x1="570.3" y1="42" x2="570.3" y2="630"/><rect class="am-actor" x="523.6" y="8" width="93.5" height="34" rx="2"/><text x="570.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Календарь</text><text x="151.3" y="70" text-anchor="middle">текст или голос в тему 48</text><path class="am-edge" d="M54,80 L246.6,80" marker-end="url(#am5-arrow)"/><text x="151.3" y="110" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M248.6,120 L56,120" marker-end="url(#am5-arrow)"/><text x="288.6" y="148" dominant-baseline="central">сохранить в SQLite</text><path class="am-edge" d="M248.6,144 H278.6 V164 H250.6" marker-end="url(#am5-arrow)"/><text x="351.1" y="198" text-anchor="middle">текст и текущее время</text><path class="am-edge" d="M248.6,208 L451.6,208" marker-end="url(#am5-arrow)"/><text x="351.1" y="238" text-anchor="middle">дата, время, название</text><path class="am-edge am-edge--dashed" d="M453.6,248 L250.6,248" marker-end="url(#am5-arrow)"/><text x="288.6" y="276" dominant-baseline="central">проверить результат</text><path class="am-edge" d="M248.6,272 H278.6 V292 H250.6" marker-end="url(#am5-arrow)"/><text x="409.5" y="326" text-anchor="middle">событие с постоянным id</text><path class="am-edge" d="M248.6,336 L568.3,336" marker-end="url(#am5-arrow)"/><text x="151.3" y="366" text-anchor="middle">дата и название, реакция 👌</text><path class="am-edge am-edge--dashed" d="M248.6,376 L56,376" marker-end="url(#am5-arrow)"/><line class="am-lifeline" x1="12" y1="410" x2="617.1" y2="410"/><rect class="am-actor" x="253.9" y="400" width="121.3" height="20" rx="2"/><text x="314.5" y="410" text-anchor="middle" dominant-baseline="central" font-size="12">если дата неясна</text><text x="151.3" y="440" text-anchor="middle">вопрос, реакция 🤔</text><path class="am-edge am-edge--dashed" d="M248.6,450 L56,450" marker-end="url(#am5-arrow)"/><text x="151.3" y="480" text-anchor="middle">ответ на вопрос</text><path class="am-edge" d="M54,490 L246.6,490" marker-end="url(#am5-arrow)"/><text x="351.1" y="520" text-anchor="middle">исходный текст и ответ</text><path class="am-edge" d="M248.6,530 L451.6,530" marker-end="url(#am5-arrow)"/><line class="am-lifeline" x1="12" y1="564" x2="617.1" y2="564"/><rect class="am-actor" x="233.7" y="554" width="161.6" height="20" rx="2"/><text x="314.5" y="564" text-anchor="middle" dominant-baseline="central" font-size="12">если сервис недоступен</text><text x="151.3" y="594" text-anchor="middle">реакция 👀, до 8 повторов</text><path class="am-edge am-edge--dashed" d="M248.6,604 L56,604" marker-end="url(#am5-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-H">
+<header class="am-panel-head"><span class="am-panel-id">H</span><h2>Сценарий 6. Исправить или удалить напоминание</h2><span class="am-panel-meta">правка сообщения или /del</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 547 424" width="547" height="424" role="img" aria-label="时序图：Вы、Бот、Haiku、Календарь" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am6-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="420"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="259.3" y1="42" x2="259.3" y2="420"/><rect class="am-actor" x="217.3" y="8" width="84" height="34" rx="2"/><text x="259.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="371.3" y1="42" x2="371.3" y2="420"/><rect class="am-actor" x="329.3" y="8" width="84" height="34" rx="2"/><text x="371.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Haiku</text><line class="am-lifeline" x1="488.1" y1="42" x2="488.1" y2="420"/><rect class="am-actor" x="441.3" y="8" width="93.5" height="34" rx="2"/><text x="488.1" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Календарь</text><text x="156.7" y="70" text-anchor="middle">правка сообщения</text><path class="am-edge" d="M54,80 L257.3,80" marker-end="url(#am6-arrow)"/><text x="315.3" y="110" text-anchor="middle">новый текст</text><path class="am-edge" d="M259.3,120 L369.3,120" marker-end="url(#am6-arrow)"/><text x="315.3" y="150" text-anchor="middle">новые поля</text><path class="am-edge am-edge--dashed" d="M371.3,160 L261.3,160" marker-end="url(#am6-arrow)"/><text x="373.7" y="190" text-anchor="middle">обновить то же событие</text><path class="am-edge" d="M259.3,200 L486.1,200" marker-end="url(#am6-arrow)"/><text x="156.7" y="230" text-anchor="middle">обновить прежний ответ</text><path class="am-edge am-edge--dashed" d="M259.3,240 L56,240" marker-end="url(#am6-arrow)"/><line class="am-lifeline" x1="12" y1="274" x2="534.8" y2="274"/><rect class="am-actor" x="236.5" y="264" width="73.8" height="20" rx="2"/><text x="273.4" y="274" text-anchor="middle" dominant-baseline="central" font-size="12">удаление</text><text x="156.7" y="304" text-anchor="middle">/del ответом на напоминание</text><path class="am-edge" d="M54,314 L257.3,314" marker-end="url(#am6-arrow)"/><text x="373.7" y="344" text-anchor="middle">удалить событие</text><path class="am-edge" d="M259.3,354 L486.1,354" marker-end="url(#am6-arrow)"/><text x="156.7" y="384" text-anchor="middle">удалить сообщения</text><path class="am-edge am-edge--dashed" d="M259.3,394 L56,394" marker-end="url(#am6-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-I">
+<header class="am-panel-head"><span class="am-panel-id">I</span><h2>Сценарий 7. Удалить запись</h2><span class="am-panel-meta">/del ответом в теме заметок</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 678 294" width="678" height="294" role="img" aria-label="时序图：Вы、Бот、Папка TWH、Claude" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am7-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="290"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="222.9" y1="42" x2="222.9" y2="290"/><rect class="am-actor" x="180.9" y="8" width="84" height="34" rx="2"/><text x="222.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="505.3" y1="42" x2="505.3" y2="290"/><rect class="am-actor" x="456.7" y="8" width="97.2" height="34" rx="2"/><text x="505.3" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Папка TWH</text><line class="am-lifeline" x1="623.9" y1="42" x2="623.9" y2="290"/><rect class="am-actor" x="581.9" y="8" width="84" height="34" rx="2"/><text x="623.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Claude</text><text x="138.5" y="70" text-anchor="middle">/del ответом на запись</text><path class="am-edge" d="M54,80 L220.9,80" marker-end="url(#am7-arrow)"/><text x="262.9" y="108" dominant-baseline="central">пометить удалённой, версия плюс</text><text x="262.9" y="124" dominant-baseline="central">один</text><path class="am-edge" d="M222.9,104 H252.9 V124 H224.9" marker-end="url(#am7-arrow)"/><text x="138.5" y="170" text-anchor="middle">удалить сообщения</text><path class="am-edge am-edge--dashed" d="M222.9,180 L56,180" marker-end="url(#am7-arrow)"/><text x="364.1" y="210" text-anchor="middle">заметка «Удалено в Telegram»</text><path class="am-edge" d="M222.9,220 L503.3,220" marker-end="url(#am7-arrow)"/><rect class="am-note" x="448.2" y="244" width="232.9" height="28" rx="2"/><text x="564.6" y="258" text-anchor="middle" dominant-baseline="central" font-size="12">запись снова попадёт в сборку вики</text></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-J">
+<header class="am-panel-head"><span class="am-panel-id">J</span><h2>Сценарий 8. Узнать состояние</h2><span class="am-panel-meta">/status, контроль раз в час</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 665 442" width="665" height="442" role="img" aria-label="时序图：Вы、Бот、Контроль、VPS" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="438"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="247.9" y1="42" x2="247.9" y2="438"/><rect class="am-actor" x="205.9" y="8" width="84" height="34" rx="2"/><text x="247.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="361" y1="42" x2="361" y2="438"/><rect class="am-actor" x="317.9" y="8" width="86.2" height="34" rx="2"/><text x="361" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Контроль</text><line class="am-lifeline" x1="611" y1="42" x2="611" y2="438"/><rect class="am-actor" x="569" y="8" width="84" height="34" rx="2"/><text x="611" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">VPS</text><text x="150.9" y="70" text-anchor="middle">/status</text><path class="am-edge" d="M54,80 L245.9,80" marker-end="url(#am8-arrow)"/><text x="150.9" y="110" text-anchor="middle">очередь и число сообщений</text><path class="am-edge am-edge--dashed" d="M247.9,120 L56,120" marker-end="url(#am8-arrow)"/><line class="am-lifeline" x1="12" y1="154" x2="653" y2="154"/><rect class="am-actor" x="281.6" y="144" width="101.8" height="20" rx="2"/><text x="332.5" y="154" text-anchor="middle" dominant-baseline="central" font-size="12">раз в час, сам</text><text x="486" y="184" text-anchor="middle">status.sh по SSH</text><path class="am-edge" d="M361,194 L609,194" marker-end="url(#am8-arrow)"/><text x="486" y="224" text-anchor="middle">контейнеры, диск, задержка, ошибки</text><text x="486" y="240" text-anchor="middle">ob</text><path class="am-edge am-edge--dashed" d="M611,250 L363,250" marker-end="url(#am8-arrow)"/><text x="401" y="278" dominant-baseline="central">снимок TWH раз в сутки</text><path class="am-edge" d="M361,274 H391 V294 H363" marker-end="url(#am8-arrow)"/><text x="486" y="328" text-anchor="middle">бэкап раз в сутки</text><path class="am-edge" d="M361,338 L609,338" marker-end="url(#am8-arrow)"/><line class="am-lifeline" x1="12" y1="372" x2="653" y2="372"/><rect class="am-actor" x="268.5" y="362" width="128" height="20" rx="2"/><text x="332.5" y="372" text-anchor="middle" dominant-baseline="central" font-size="12">две ошибки подряд</text><text x="207.5" y="402" text-anchor="middle">оповещение в macOS и тему Тех</text><path class="am-edge am-edge--dashed" d="M361,412 L56,412" marker-end="url(#am8-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-K">
+<header class="am-panel-head"><span class="am-panel-id">K</span><h2>Сценарий 9. Завести задачу</h2><span class="am-panel-meta">тема 90 или 92</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 704 528" width="704" height="528" role="img" aria-label="时序图：Вы、Бот、База、Haiku" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am9-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="524"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="277.8" y1="42" x2="277.8" y2="524"/><rect class="am-actor" x="235.8" y="8" width="84" height="34" rx="2"/><text x="277.8" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="537.6" y1="42" x2="537.6" y2="524"/><rect class="am-actor" x="495.6" y="8" width="84" height="34" rx="2"/><text x="537.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><line class="am-lifeline" x1="649.6" y1="42" x2="649.6" y2="524"/><rect class="am-actor" x="607.6" y="8" width="84" height="34" rx="2"/><text x="649.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Haiku</text><text x="165.9" y="70" text-anchor="middle">текст или голос</text><path class="am-edge" d="M54,80 L275.8,80" marker-end="url(#am9-arrow)"/><text x="407.7" y="110" text-anchor="middle">сохранить сразу</text><path class="am-edge" d="M277.8,120 L535.6,120" marker-end="url(#am9-arrow)"/><text x="165.9" y="150" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M277.8,160 L56,160" marker-end="url(#am9-arrow)"/><text x="463.7" y="190" text-anchor="middle">текст и текущее время</text><path class="am-edge" d="M277.8,200 L647.6,200" marker-end="url(#am9-arrow)"/><text x="463.7" y="230" text-anchor="middle">суть, срок, человек, жду</text><path class="am-edge am-edge--dashed" d="M649.6,240 L279.8,240" marker-end="url(#am9-arrow)"/><text x="317.8" y="268" dominant-baseline="central">отбросить сомнительные поля</text><path class="am-edge" d="M277.8,264 H307.8 V284 H279.8" marker-end="url(#am9-arrow)"/><text x="407.7" y="318" text-anchor="middle">проверенные поля</text><path class="am-edge" d="M277.8,328 L535.6,328" marker-end="url(#am9-arrow)"/><text x="165.9" y="358" text-anchor="middle">карточка с кнопками, реакция 👌</text><path class="am-edge am-edge--dashed" d="M277.8,368 L56,368" marker-end="url(#am9-arrow)"/><line class="am-lifeline" x1="12" y1="402" x2="691.6" y2="402"/><rect class="am-actor" x="275.1" y="392" width="153.4" height="20" rx="2"/><text x="351.8" y="402" text-anchor="middle" dominant-baseline="central" font-size="12">если Haiku недоступен</text><text x="165.9" y="432" text-anchor="middle">карточка с исходным текстом,</text><text x="165.9" y="448" text-anchor="middle">реакция 👀</text><path class="am-edge am-edge--dashed" d="M277.8,458 L56,458" marker-end="url(#am9-arrow)"/><text x="463.7" y="488" text-anchor="middle">фоновый цикл повторяет до 8 раз</text><path class="am-edge" d="M277.8,498 L647.6,498" marker-end="url(#am9-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-L">
+<header class="am-panel-head"><span class="am-panel-id">L</span><h2>Сценарий 10. Закрыть или перенести задачу</h2><span class="am-panel-meta">кнопки под карточкой</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 466 500" width="466" height="500" role="img" aria-label="时序图：Вы、Бот、База" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am10-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="496"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="299.9" y1="42" x2="299.9" y2="496"/><rect class="am-actor" x="257.9" y="8" width="84" height="34" rx="2"/><text x="299.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="411.9" y1="42" x2="411.9" y2="496"/><rect class="am-actor" x="369.9" y="8" width="84" height="34" rx="2"/><text x="411.9" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><text x="176.9" y="70" text-anchor="middle">✅ Готово, ⏳ Жду или 🗑 Убрать</text><path class="am-edge" d="M54,80 L297.9,80" marker-end="url(#am10-arrow)"/><text x="355.9" y="110" text-anchor="middle">новый статус</text><path class="am-edge" d="M299.9,120 L409.9,120" marker-end="url(#am10-arrow)"/><text x="176.9" y="150" text-anchor="middle">та же карточка обновлена</text><path class="am-edge am-edge--dashed" d="M299.9,160 L56,160" marker-end="url(#am10-arrow)"/><line class="am-lifeline" x1="12" y1="194" x2="453.9" y2="194"/><rect class="am-actor" x="199.4" y="184" width="67" height="20" rx="2"/><text x="232.9" y="194" text-anchor="middle" dominant-baseline="central" font-size="12">перенос</text><text x="176.9" y="224" text-anchor="middle">⏰ Перенести</text><path class="am-edge" d="M54,234 L297.9,234" marker-end="url(#am10-arrow)"/><text x="176.9" y="264" text-anchor="middle">варианты срока</text><path class="am-edge am-edge--dashed" d="M299.9,274 L56,274" marker-end="url(#am10-arrow)"/><text x="176.9" y="304" text-anchor="middle">завтра, понедельник, через неделю</text><text x="176.9" y="320" text-anchor="middle">или без срока</text><path class="am-edge" d="M54,330 L297.9,330" marker-end="url(#am10-arrow)"/><text x="355.9" y="360" text-anchor="middle">новый срок</text><path class="am-edge" d="M299.9,370 L409.9,370" marker-end="url(#am10-arrow)"/><text x="176.9" y="400" text-anchor="middle">та же карточка обновлена</text><path class="am-edge am-edge--dashed" d="M299.9,410 L56,410" marker-end="url(#am10-arrow)"/><rect class="am-note" x="34" y="434" width="285.9" height="44" rx="2"/><text x="176.9" y="448" text-anchor="middle" dominant-baseline="central" font-size="12">закрытую задачу можно вернуть</text><text x="176.9" y="464" text-anchor="middle" dominant-baseline="central" font-size="12">кнопкой</text></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-M">
+<header class="am-panel-head"><span class="am-panel-id">M</span><h2>Сценарий 11. Посмотреть список</h2><span class="am-panel-meta">/list в теме задач</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 586 246" width="586" height="246" role="img" aria-label="时序图：Вы、Бот、База" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am11-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="242"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="312.1" y1="42" x2="312.1" y2="242"/><rect class="am-actor" x="270.1" y="8" width="84" height="34" rx="2"/><text x="312.1" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="531.7" y1="42" x2="531.7" y2="242"/><rect class="am-actor" x="489.7" y="8" width="84" height="34" rx="2"/><text x="531.7" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><text x="183" y="70" text-anchor="middle">/list</text><path class="am-edge" d="M54,80 L310.1,80" marker-end="url(#am11-arrow)"/><text x="421.9" y="110" text-anchor="middle">открытые задачи этой темы</text><path class="am-edge" d="M312.1,120 L529.7,120" marker-end="url(#am11-arrow)"/><text x="421.9" y="150" text-anchor="middle">задачи со сроками и статусами</text><path class="am-edge am-edge--dashed" d="M531.7,160 L314.1,160" marker-end="url(#am11-arrow)"/><text x="183" y="190" text-anchor="middle">просрочено, сегодня, жду, без срока,</text><text x="183" y="206" text-anchor="middle">впереди</text><path class="am-edge am-edge--dashed" d="M312.1,216 L56,216" marker-end="url(#am11-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel" id="panel-N">
+<header class="am-panel-head"><span class="am-panel-id">N</span><h2>Сценарий 12. Получить план на день</h2><span class="am-panel-meta">дайджест сам, после 08:00</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 704 452" width="704" height="452" role="img" aria-label="时序图：Цикл、База、Telegram、Вы" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am12-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="96.4" y1="42" x2="96.4" y2="448"/><rect class="am-actor" x="54.4" y="8" width="84" height="34" rx="2"/><text x="96.4" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Цикл</text><line class="am-lifeline" x1="283" y1="42" x2="283" y2="448"/><rect class="am-actor" x="241" y="8" width="84" height="34" rx="2"/><text x="283" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><line class="am-lifeline" x1="395.7" y1="42" x2="395.7" y2="448"/><rect class="am-actor" x="353" y="8" width="85.5" height="34" rx="2"/><text x="395.7" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Telegram</text><line class="am-lifeline" x1="649.6" y1="42" x2="649.6" y2="448"/><rect class="am-actor" x="607.6" y="8" width="84" height="34" rx="2"/><text x="649.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><rect class="am-note" x="12" y="64" width="168.8" height="28" rx="2"/><text x="96.4" y="78" text-anchor="middle" dominant-baseline="central" font-size="12">проверка раз в 30 секунд</text><text x="189.7" y="114" text-anchor="middle">отметка за сегодня есть?</text><path class="am-edge" d="M96.4,124 L281,124" marker-end="url(#am12-arrow)"/><line class="am-lifeline" x1="12" y1="158" x2="691.6" y2="158"/><rect class="am-actor" x="268.7" y="148" width="166.2" height="20" rx="2"/><text x="351.8" y="158" text-anchor="middle" dominant-baseline="central" font-size="12">после 08:00, отметки нет</text><text x="189.7" y="188" text-anchor="middle">открытые задачи списка</text><path class="am-edge" d="M96.4,198 L281,198" marker-end="url(#am12-arrow)"/><text x="246.1" y="228" text-anchor="middle">дайджест в тему списка</text><path class="am-edge" d="M96.4,238 L393.7,238" marker-end="url(#am12-arrow)"/><text x="522.7" y="268" text-anchor="middle">просрочено, сегодня, жду, без срока</text><path class="am-edge am-edge--dashed" d="M395.7,278 L647.6,278" marker-end="url(#am12-arrow)"/><text x="189.7" y="308" text-anchor="middle">записать отметку</text><path class="am-edge" d="M96.4,318 L281,318" marker-end="url(#am12-arrow)"/><rect class="am-note" x="73.1" y="342" width="233.1" height="44" rx="2"/><text x="189.7" y="356" text-anchor="middle" dominant-baseline="central" font-size="12">сбой отправки, значит повтор через</text><text x="189.7" y="372" text-anchor="middle" dominant-baseline="central" font-size="12">30 секунд</text><rect class="am-note" x="375.7" y="402" width="293.9" height="28" rx="2"/><text x="522.7" y="416" text-anchor="middle" dominant-baseline="central" font-size="12">рабочий список по выходным молчит</text></svg></figure></div>
+</section>
+</div>
+</div>
+</main>
+<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 17:20</footer>
+<textarea id="am-source" hidden readonly aria-hidden="true">---
+template: doc
+theme: blueprint
+title: Vault Bridge — схемы C4 и сценарии
+subtitle: Структура системы и последовательность шагов в каждом сценарии
+date: 01.11.2026
+status: этап 2 переноса включён
+---
+Сначала идут две схемы C4: система целиком и программы внутри неё. Затем для каждого сценария показана sequence-диаграмма: кто и в каком порядке обменивается сообщениями. Подробное описание: [architecture.md](architecture.md).
+
+## C4, уровень 1. Контекст системы {meta=&quot;кто пользуется и с чем связана&quot;}
+```html
+&lt;style&gt;
+.c4{width:100%;height:auto;display:block;color:inherit}
+.c4 text{font-family:inherit;dominant-baseline:central;text-anchor:middle}
+.c4 .th{font-size:14px;font-weight:600}.c4 .ts{font-size:12px}
+.c4 .left{text-anchor:start;fill:currentColor}
+.c4 .p rect{fill:#EEEDFE;stroke:#534AB7}.c4 .p .th{fill:#3C3489}.c4 .p .ts{fill:#534AB7}
+.c4 .g rect{fill:#F1EFE8;stroke:#5F5E5A}.c4 .g .th{fill:#444441}.c4 .g .ts{fill:#5F5E5A}
+.c4 .t rect{fill:#E1F5EE;stroke:#0F6E56}.c4 .t .th{fill:#085041}.c4 .t .ts{fill:#0F6E56}
+.c4 .a{fill:none;stroke:#888780;stroke-width:1.5}
+.c4 .c{fill:none;stroke:#888780;stroke-width:1.2;stroke-dasharray:4 4}
+.c4 .b{fill:none;stroke:#888780;stroke-width:1;stroke-dasharray:6 4}
+.c4key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:8px}
+&lt;/style&gt;
+&lt;svg class=&quot;c4&quot; viewBox=&quot;0 0 680 340&quot; role=&quot;img&quot; aria-label=&quot;Владелец работает с Vault Bridge, система связана с Telegram, Obsidian Sync, Anthropic API и Google Calendar&quot;&gt;
+&lt;defs&gt;&lt;marker id=&quot;m&quot; viewBox=&quot;0 0 10 10&quot; refX=&quot;8&quot; refY=&quot;5&quot; markerWidth=&quot;6&quot; markerHeight=&quot;6&quot; orient=&quot;auto-start-reverse&quot;&gt;&lt;path d=&quot;M2 1L8 5L2 9&quot; fill=&quot;none&quot; stroke=&quot;#888780&quot; stroke-width=&quot;1.5&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;&lt;/marker&gt;&lt;/defs&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;250&quot; y=&quot;30&quot; width=&quot;180&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;340&quot; y=&quot;48&quot;&gt;Вы&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;340&quot; y=&quot;68&quot;&gt;Пишете с iPhone и Mac&lt;/text&gt;&lt;/g&gt;
+&lt;line x1=&quot;340&quot; y1=&quot;86&quot; x2=&quot;340&quot; y2=&quot;128&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;180&quot; y=&quot;130&quot; width=&quot;320&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;340&quot; y=&quot;148&quot;&gt;Vault Bridge&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;340&quot; y=&quot;168&quot;&gt;Заметки, вики, напоминания, задачи&lt;/text&gt;&lt;/g&gt;
+&lt;path d=&quot;M340 186 L340 216 L105 216 L105 254&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M340 216 L255 216 L255 254&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M340 216 L405 216 L405 254&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M340 216 L555 216 L555 254&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;40&quot; y=&quot;256&quot; width=&quot;130&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;105&quot; y=&quot;274&quot;&gt;Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;105&quot; y=&quot;294&quot;&gt;Темы группы&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;190&quot; y=&quot;256&quot; width=&quot;130&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;255&quot; y=&quot;274&quot;&gt;Obsidian Sync&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;255&quot; y=&quot;294&quot;&gt;Облако волта&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;340&quot; y=&quot;256&quot; width=&quot;130&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;405&quot; y=&quot;274&quot;&gt;Anthropic API&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;405&quot; y=&quot;294&quot;&gt;Разбор, вики&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;490&quot; y=&quot;256&quot; width=&quot;130&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;555&quot; y=&quot;274&quot;&gt;Google Calendar&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;555&quot; y=&quot;294&quot;&gt;События&lt;/text&gt;&lt;/g&gt;
+&lt;/svg&gt;
+```
+
+## C4, уровень 2. Контейнеры {meta=&quot;какие программы где запущены&quot;}
+```html
+&lt;svg class=&quot;c4&quot; viewBox=&quot;0 0 680 540&quot; role=&quot;img&quot; aria-label=&quot;На VPS работают бот, распознавание, папка TWH и клиент ob. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian&quot;&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;40&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;105&quot; y=&quot;40&quot;&gt;Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;105&quot; y=&quot;58&quot;&gt;Темы группы&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;190&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;255&quot; y=&quot;40&quot;&gt;Anthropic API&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;255&quot; y=&quot;58&quot;&gt;Модель Haiku&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;340&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;405&quot; y=&quot;40&quot;&gt;Google Calendar&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;405&quot; y=&quot;58&quot;&gt;События&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;490&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;555&quot; y=&quot;40&quot;&gt;Obsidian Sync&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;555&quot; y=&quot;58&quot;&gt;Облако волта&lt;/text&gt;&lt;/g&gt;
+&lt;rect x=&quot;40&quot; y=&quot;112&quot; width=&quot;600&quot; height=&quot;152&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;text class=&quot;th left&quot; x=&quot;380&quot; y=&quot;134&quot;&gt;KZ VPS, Docker&lt;/text&gt;
+&lt;path d=&quot;M105 76 L105 150&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M180 150 L180 88 L255 88 L255 76&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M200 150 L200 98 L405 98 L405 76&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M560 150 L560 76&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;60&quot; y=&quot;152&quot; width=&quot;150&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;135&quot; y=&quot;170&quot;&gt;Бот&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;135&quot; y=&quot;190&quot;&gt;aiogram, SQLite&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;235&quot; y=&quot;152&quot; width=&quot;120&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;295&quot; y=&quot;170&quot;&gt;Распознавание&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;295&quot; y=&quot;190&quot;&gt;GigaAM&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;380&quot; y=&quot;152&quot; width=&quot;120&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;440&quot; y=&quot;170&quot;&gt;Папка TWH&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;440&quot; y=&quot;190&quot;&gt;Том vault-data&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;520&quot; y=&quot;152&quot; width=&quot;105&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;572&quot; y=&quot;170&quot;&gt;Клиент ob&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;572&quot; y=&quot;190&quot;&gt;Sync-клиент&lt;/text&gt;&lt;/g&gt;
+&lt;line x1=&quot;210&quot; y1=&quot;180&quot; x2=&quot;233&quot; y2=&quot;180&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;line x1=&quot;500&quot; y1=&quot;180&quot; x2=&quot;518&quot; y2=&quot;180&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M170 208 L170 226 L440 226 L440 210&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M414 330 L414 242 L150 242 L150 210&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M268 330 L268 266&quot; class=&quot;c&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;rect x=&quot;40&quot; y=&quot;296&quot; width=&quot;600&quot; height=&quot;112&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;text class=&quot;th left&quot; x=&quot;300&quot; y=&quot;314&quot;&gt;Mac&lt;/text&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;122&quot; y=&quot;348&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;122&quot; y=&quot;368&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;202&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;268&quot; y=&quot;348&quot;&gt;Контроль&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;268&quot; y=&quot;368&quot;&gt;Проверки, снимки&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;348&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;414&quot; y=&quot;348&quot;&gt;Синк и вики&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;414&quot; y=&quot;368&quot;&gt;launchd, claude -p&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;494&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;560&quot; y=&quot;348&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;560&quot; y=&quot;368&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
+&lt;line x1=&quot;482&quot; y1=&quot;358&quot; x2=&quot;492&quot; y2=&quot;358&quot; class=&quot;a&quot;/&gt;
+&lt;rect x=&quot;40&quot; y=&quot;428&quot; width=&quot;600&quot; height=&quot;96&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;text class=&quot;th left&quot; x=&quot;316&quot; y=&quot;476&quot;&gt;iPhone&lt;/text&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;448&quot; width=&quot;170&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;141&quot; y=&quot;466&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;141&quot; y=&quot;486&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;454&quot; y=&quot;448&quot; width=&quot;172&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;540&quot; y=&quot;466&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;540&quot; y=&quot;486&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
+&lt;path d=&quot;M38 49 L20 49 L20 476 L54 476&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M20 358 L54 358&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M622 49 L660 49 L660 476 L628 476&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M660 358 L628 358&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;/svg&gt;
+&lt;div class=&quot;c4key&quot;&gt;&lt;span&gt;Бирюзовый: приложения на устройствах&lt;/span&gt;&lt;span&gt;Фиолетовый: части системы&lt;/span&gt;&lt;span&gt;Серый: внешние сервисы&lt;/span&gt;&lt;span&gt;Пунктирная рамка: машина&lt;/span&gt;&lt;span&gt;Пунктирная линия: контроль&lt;/span&gt;&lt;/div&gt;
+```
+
+## Сценарий 1. Сохранить мысль, ссылку или файл {meta=&quot;тема Работа, Личное или Файлы&quot;}
+```sequence
+participants: Вы, Бот, Папка TWH, ob, Sync, Mac и iPhone
+Вы -&gt; Бот: пост в тему
+Бот -&gt; Бот: сохранить в SQLite
+Бот --&gt; Вы: реакция ✍
+note Бот: цикл раз в 5 секунд
+Бот -&gt; Папка TWH: заметка в Inbox, запись атомарно
+Бот --&gt; Вы: реакция 👌
+ob -&gt; Папка TWH: заметить новый файл
+ob -&gt; Sync: выгрузить
+Sync -&gt; Mac и iPhone: заметка в Obsidian
+note Sync, Mac и iPhone: устройство выключено, значит заметка ждёт в облаке
+```
+
+## Сценарий 2. Сборка вики {meta=&quot;на Mac раз в сутки&quot;}
+```sequence
+participants: launchd, Синк, Obsidian, Claude, Бот
+launchd -&gt; Синк: запуск после 07:00
+Синк -&gt; Obsidian: новые записи и изменённые заметки
+Синк -&gt; Синк: снимок Wiki
+Синк -&gt; Claude: claude -p, пачка источников
+Claude -&gt; Obsidian: страницы Wiki, compiled true
+Claude --&gt; Синк: строка ГОТОВО
+Синк -&gt; Бот: отчёт в тему Тех
+note Obsidian, Claude: Sync разносит вики по устройствам
+```
+
+## Сценарий 3. Опубликовать заметку из Obsidian {meta=&quot;сейчас с Mac, на этапе 3 с VPS&quot;}
+```sequence
+participants: Вы, Obsidian, Синк, Бот, Telegram
+Вы -&gt; Obsidian: заметка в TWH
+== раз в сутки ==
+Синк -&gt; Obsidian: найти изменения по sha256
+Синк -&gt; Синк: Markdown в HTML, части до 3900 символов
+Синк -&gt; Бот: send или edit через SSH-туннель
+Бот -&gt; Telegram: новый пост или правка прежнего
+Бот --&gt; Синк: номер сообщения
+Синк -&gt; Синк: запомнить sha256 и номер
+```
+
+## Сценарий 4. Продиктовать {meta=&quot;голосовое или кружок в теме заметок&quot;}
+```sequence
+participants: Вы, Бот, stt, Папка TWH
+Вы -&gt; Бот: голосовое в тему
+Бот -&gt; Бот: скачать файл, сохранить в SQLite
+Бот --&gt; Вы: реакция ✍
+Бот -&gt; Папка TWH: заметка с файлом
+Бот -&gt; stt: имя файла
+note stt: GigaAM, около 13 секунд
+stt --&gt; Бот: текст
+Бот -&gt; Бот: текст в SQLite, версия плюс один
+Бот -&gt; Папка TWH: переписать заметку с текстом
+Бот --&gt; Вы: ответ с текстом 🎙
+```
+
+## Сценарий 5. Поставить напоминание {meta=&quot;тема 48&quot;}
+```sequence
+participants: Вы, Бот, Haiku, Календарь
+Вы -&gt; Бот: текст или голос в тему 48
+Бот --&gt; Вы: реакция ✍
+Бот -&gt; Бот: сохранить в SQLite
+Бот -&gt; Haiku: текст и текущее время
+Haiku --&gt; Бот: дата, время, название
+Бот -&gt; Бот: проверить результат
+Бот -&gt; Календарь: событие с постоянным id
+Бот --&gt; Вы: дата и название, реакция 👌
+== если дата неясна ==
+Бот --&gt; Вы: вопрос, реакция 🤔
+Вы -&gt; Бот: ответ на вопрос
+Бот -&gt; Haiku: исходный текст и ответ
+== если сервис недоступен ==
+Бот --&gt; Вы: реакция 👀, до 8 повторов
+```
+
+## Сценарий 6. Исправить или удалить напоминание {meta=&quot;правка сообщения или /del&quot;}
+```sequence
+participants: Вы, Бот, Haiku, Календарь
+Вы -&gt; Бот: правка сообщения
+Бот -&gt; Haiku: новый текст
+Haiku --&gt; Бот: новые поля
+Бот -&gt; Календарь: обновить то же событие
+Бот --&gt; Вы: обновить прежний ответ
+== удаление ==
+Вы -&gt; Бот: /del ответом на напоминание
+Бот -&gt; Календарь: удалить событие
+Бот --&gt; Вы: удалить сообщения
+```
+
+## Сценарий 7. Удалить запись {meta=&quot;/del ответом в теме заметок&quot;}
+```sequence
+participants: Вы, Бот, Папка TWH, Claude
+Вы -&gt; Бот: /del ответом на запись
+Бот -&gt; Бот: пометить удалённой, версия плюс один
+Бот --&gt; Вы: удалить сообщения
+Бот -&gt; Папка TWH: заметка «Удалено в Telegram»
+note Папка TWH, Claude: запись снова попадёт в сборку вики
+```
+
+## Сценарий 8. Узнать состояние {meta=&quot;/status, контроль раз в час&quot;}
+```sequence
+participants: Вы, Бот, Контроль, VPS
+Вы -&gt; Бот: /status
+Бот --&gt; Вы: очередь и число сообщений
+== раз в час, сам ==
+Контроль -&gt; VPS: status.sh по SSH
+VPS --&gt; Контроль: контейнеры, диск, задержка, ошибки ob
+Контроль -&gt; Контроль: снимок TWH раз в сутки
+Контроль -&gt; VPS: бэкап раз в сутки
+== две ошибки подряд ==
+Контроль --&gt; Вы: оповещение в macOS и тему Тех
+```
+
+## Сценарий 9. Завести задачу {meta=&quot;тема 90 или 92&quot;}
+```sequence
+participants: Вы, Бот, База, Haiku
+Вы -&gt; Бот: текст или голос
+Бот -&gt; База: сохранить сразу
+Бот --&gt; Вы: реакция ✍
+Бот -&gt; Haiku: текст и текущее время
+Haiku --&gt; Бот: суть, срок, человек, жду
+Бот -&gt; Бот: отбросить сомнительные поля
+Бот -&gt; База: проверенные поля
+Бот --&gt; Вы: карточка с кнопками, реакция 👌
+== если Haiku недоступен ==
+Бот --&gt; Вы: карточка с исходным текстом, реакция 👀
+Бот -&gt; Haiku: фоновый цикл повторяет до 8 раз
+```
+
+## Сценарий 10. Закрыть или перенести задачу {meta=&quot;кнопки под карточкой&quot;}
+```sequence
+participants: Вы, Бот, База
+Вы -&gt; Бот: ✅ Готово, ⏳ Жду или 🗑 Убрать
+Бот -&gt; База: новый статус
+Бот --&gt; Вы: та же карточка обновлена
+== перенос ==
+Вы -&gt; Бот: ⏰ Перенести
+Бот --&gt; Вы: варианты срока
+Вы -&gt; Бот: завтра, понедельник, через неделю или без срока
+Бот -&gt; База: новый срок
+Бот --&gt; Вы: та же карточка обновлена
+note Вы, Бот: закрытую задачу можно вернуть кнопкой
+```
+
+## Сценарий 11. Посмотреть список {meta=&quot;/list в теме задач&quot;}
+```sequence
+participants: Вы, Бот, База
+Вы -&gt; Бот: /list
+Бот -&gt; База: открытые задачи этой темы
+База --&gt; Бот: задачи со сроками и статусами
+Бот --&gt; Вы: просрочено, сегодня, жду, без срока, впереди
+```
+
+## Сценарий 12. Получить план на день {meta=&quot;дайджест сам, после 08:00&quot;}
+```sequence
+participants: Цикл, База, Telegram, Вы
+note Цикл: проверка раз в 30 секунд
+Цикл -&gt; База: отметка за сегодня есть?
+== после 08:00, отметки нет ==
+Цикл -&gt; База: открытые задачи списка
+Цикл -&gt; Telegram: дайджест в тему списка
+Telegram --&gt; Вы: просрочено, сегодня, жду, без срока
+Цикл -&gt; База: записать отметку
+note Цикл, База: сбой отправки, значит повтор через 30 секунд
+note Telegram, Вы: рабочий список по выходным молчит
+```
+</textarea>
+<script>
+(() => {
+  const root = document.documentElement;
+  const cycle = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
+  const label = (btn, value) => {
+    const map = JSON.parse(btn.dataset.labels || '{}');
+    btn.textContent = map[value] || value;
+  };
+  const bind = (name, attr, values) => {
+    const btn = document.querySelector(`[data-am="${name}"]`);
+    if (!btn) return;
+    label(btn, root.getAttribute(attr));
+    btn.addEventListener('click', () => {
+      const next = cycle(values, root.getAttribute(attr));
+      root.setAttribute(attr, next);
+      label(btn, next);
+    });
+  };
+  bind('theme', 'data-theme', ['blueprint', 'shadcn']);
+  bind('mode', 'data-mode', ['auto', 'light', 'dark']);
+
+  const copyBtn = document.querySelector('[data-am="copy"]');
+  copyBtn?.addEventListener('click', async () => {
+    const text = document.getElementById('am-source').value;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const original = copyBtn.textContent;
+    copyBtn.textContent = copyBtn.dataset.done;
+    setTimeout(() => { copyBtn.textContent = original; }, 1400);
+  });
+})();
+</script>
+</body>
+</html>

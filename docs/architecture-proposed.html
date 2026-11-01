@@ -430,7 +430,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
 </div>
 <main class="am-sheet">
-<header class="am-head"><h1>Vault Bridge — предлагаемая архитектура</h1><p class="am-sub">Синхронизация переезжает на VPS, сборка вики остаётся на Mac</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>внедряется по этапам</span></div><div class="am-intro am-md"><div class="am-md"><p>Сообщение попадает в Obsidian сразу с сервера, без Mac. Mac отвечает только за вики: если он выключен, вики обновится позже, а всё остальное продолжит работать. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.</p>
+<header class="am-head"><h1>Vault Bridge — предлагаемая архитектура</h1><p class="am-sub">Синхронизация переезжает на VPS, сборка вики остаётся на Mac</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>этап 2 включён, этап 3 впереди</span></div><div class="am-intro am-md"><div class="am-md"><p>Сообщение уже попадает в Obsidian сразу с сервера, без Mac. Осталось перенести отправку заметок в Telegram: тогда Mac будет отвечать только за вики, а всё остальное продолжит работать без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.</p>
 </div></div></header>
 <div class="am-frame">
 <div class="am-ruler am-ruler--top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--bottom" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="am-ruler am-ruler--right" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
@@ -440,7 +440,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 1762 1204" width="1762" height="1204" role="img" aria-label="流程图：Вы、Темы Работа Личное Файлы、Тема Напоминания 48、Темы Задачи 90 и 92、Бот aiogram、Распознавание stt、Claude Haiku API、Google Calendar" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g><rect class="am-cluster" x="14" y="224" width="479.3" height="426" rx="4"/><text class="am-cluster-label" x="22" y="238">Telegram</text><rect class="am-cluster" x="694.4" y="224" width="888" height="548" rx="4"/><text class="am-cluster-label" x="702.4" y="238">KZ VPS в Docker</text><rect class="am-cluster" x="1518.6" y="981" width="228.6" height="197" rx="4"/><text class="am-cluster-label" x="1526.6" y="995">Mac необязателен</text><rect class="am-cluster" x="1080.5" y="836" width="567.2" height="81" rx="4"/><text class="am-cluster-label" x="1088.5" y="850">Облачные сервисы</text></g><g><path class="am-edge" d="M132.2,160 L110.6,176 Q89,192 89,208 Q89,224 89,244.3 Q89,264.5 89,289.3 Q89,314 89,338.8 Q89,363.5 89,388.3 Q89,413 89,445.5 Q89,478 89,510.5 Q89,543 97,559 L105.1,575" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="35" y="354.5" width="108" height="18" rx="3"/><text x="89" y="363.5" text-anchor="middle" dominant-baseline="central">пост, файл, голос</text></g><path class="am-edge" d="M193.8,150.7 L289.7,171.3 Q385.6,192 385.6,208 Q385.6,224 385.6,235.5 L385.6,247" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="345.2" y="183" width="80.8" height="18" rx="3"/><text x="385.6" y="192" text-anchor="middle" dominant-baseline="central">напоминание</text></g><path class="am-edge" d="M169.1,160 L181.2,176 Q193.4,192 193.4,208 Q193.4,224 193.4,235.5 L193.4,247" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="146.2" y="183" width="94.4" height="18" rx="3"/><text x="193.4" y="192" text-anchor="middle" dominant-baseline="central">задача, кнопка</text></g><path class="am-edge" d="M194.3,595.6 L562.2,569.3 Q930.1,543 930.1,510.5 Q930.1,478 930.1,445.5 Q930.1,413 987.4,395.9 L1044.7,378.8" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="893.5" y="469" width="73.3" height="18" rx="3"/><text x="930.1" y="478" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M385.6,282 L385.6,298 Q385.6,314 715.1,337 L1044.7,359.9" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="348.9" y="305" width="73.3" height="18" rx="3"/><text x="385.6" y="314" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M193.4,282 L193.4,298 Q193.4,314 619,337.3 L1044.7,360.7" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="156.8" y="305" width="73.3" height="18" rx="3"/><text x="193.4" y="314" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M1044.7,371.9 L919,392.4 Q793.4,413 793.4,436.8 L793.4,460.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="759.4" y="404" width="68" height="18" rx="3"/><text x="793.4" y="413" text-anchor="middle" dominant-baseline="central">голосовые</text></g><path class="am-edge" d="M1126.3,381 L1154.2,397 Q1182,413 1182,445.5 Q1182,478 1182,510.5 Q1182,543 1182,572 Q1182,601 1182,625.5 Q1182,650 1182,666 Q1182,682 1182,706.8 Q1182,731.5 1182,751.8 Q1182,772 1182,788 Q1182,804 1182,820 Q1182,836 1182,847.5 L1182,859" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1136.6" y="592" width="90.7" height="18" rx="3"/><text x="1182" y="601" text-anchor="middle" dominant-baseline="central">разбор текста</text></g><path class="am-edge" d="M1147,369.5 L1333.1,391.2 Q1519.2,413 1519.2,445.5 Q1519.2,478 1519.2,510.5 Q1519.2,543 1519.2,572 Q1519.2,601 1519.2,625.5 Q1519.2,650 1519.2,666 Q1519.2,682 1519.2,706.8 Q1519.2,731.5 1519.2,751.8 Q1519.2,772 1519.2,788 Q1519.2,804 1519.2,820 Q1519.2,836 1519.2,847.5 L1519.2,859" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1491.7" y="592" width="55.1" height="18" rx="3"/><text x="1519.2" y="601" text-anchor="middle" dominant-baseline="central">событие</text></g><path class="am-edge" d="M1499.7,894 L1486.9,905.5 Q1474.1,917 1474.1,933 Q1474.1,949 1474.1,965 Q1474.1,981 1437.1,994 L1400.2,1007" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1433.7" y="940" width="80.8" height="18" rx="3"/><text x="1474.1" y="949" text-anchor="middle" dominant-baseline="central">уведомление</text></g><path class="am-edge" d="M1147,373.4 L1249.4,393.2 Q1351.7,413 1351.7,436.8 L1351.7,460.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1309.6" y="404" width="84.3" height="18" rx="3"/><text x="1351.7" y="413" text-anchor="middle" dominant-baseline="central">запись сразу</text></g><path class="am-edge" d="M1295.7,488.3 L1147,515.6 Q998.2,543 596.2,569.5 L194.3,596" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="951.1" y="534" width="94.2" height="18" rx="3"/><text x="998.2" y="543" text-anchor="middle" dominant-baseline="central">заметки в тему</text></g><path class="am-edge" d="M1093.2,381 L1090.8,397 Q1088.4,413 1088.4,429 L1088.4,445" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M1366.6,495.5 L1386.8,519.3 Q1407,543 1387.7,563.3 L1368.4,583.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1363.8" y="534" width="86.4" height="18" rx="3"/><text x="1407" y="543" text-anchor="middle" dominant-baseline="central">Inbox и Tasks</text></g><path class="am-edge am-edge--dashed" d="M1483.8,282 L1483.8,298 Q1483.8,314 1315.4,335.5 L1147,357" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1451" y="305" width="65.7" height="18" rx="3"/><text x="1483.8" y="314" text-anchor="middle" dominant-baseline="central">API, шаг В</text></g><path class="am-edge" d="M1335.1,583.5 L1315.8,563.3 Q1296.5,543 1316.7,519.3 L1336.8,495.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1251.1" y="534" width="90.7" height="18" rx="3"/><text x="1296.5" y="543" text-anchor="middle" dominant-baseline="central">новые заметки</text></g><path class="am-edge" d="M1351.7,618.5 L1351.7,634.3 Q1351.7,650 1351.7,666 Q1351.7,682 1351.7,698 L1351.7,714" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1317.8" y="673" width="68" height="18" rx="3"/><text x="1351.7" y="682" text-anchor="middle" dominant-baseline="central">изменения</text></g><path class="am-edge" d="M1324.7,749 L1306.9,760.5 Q1289.2,772 1289.2,788 Q1289.2,804 1289.2,820 Q1289.2,836 1306.9,847.5 L1324.7,859" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1258.4" y="795" width="61.5" height="18" rx="3"/><text x="1289.2" y="804" text-anchor="middle" dominant-baseline="central">выгрузка</text></g><path class="am-edge" d="M1378.3,859 L1395.8,847.5 Q1413.2,836 1413.2,820 Q1413.2,804 1413.2,788 Q1413.2,772 1395.8,760.5 L1378.3,749" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1382.5" y="795" width="61.5" height="18" rx="3"/><text x="1413.2" y="804" text-anchor="middle" dominant-baseline="central">загрузка</text></g><path class="am-edge" d="M1332.2,894 L1319.4,905.5 Q1306.6,917 1306.6,933 Q1306.6,949 1306.6,965 Q1306.6,981 1321.5,992.5 L1336.4,1004" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M1411,885.2 L1519.4,901.1 Q1627.7,917 1627.7,933 Q1627.7,949 1627.7,965 Q1627.7,981 1627.7,992.5 L1627.7,1004" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M1641.2,1039 L1653.6,1055 Q1665.9,1071 1655.4,1087 L1644.8,1103" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1628.5" y="1062" width="74.9" height="18" rx="3"/><text x="1665.9" y="1071" text-anchor="middle" dominant-baseline="central">раз в сутки</text></g><path class="am-edge" d="M1610.6,1103 L1600.1,1087 Q1589.6,1071 1601.9,1055 L1614.3,1039" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1572.8" y="1062" width="33.7" height="18" rx="3"/><text x="1589.6" y="1071" text-anchor="middle" dominant-baseline="central">Wiki</text></g><path class="am-edge am-edge--dashed" d="M1088.4,511 L1088.4,527 Q1088.4,543 877.4,567.7 L666.4,592.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1067.3" y="534" width="42.2" height="18" rx="3"/><text x="1088.4" y="543" text-anchor="middle" dominant-baseline="central">копия</text></g><path class="am-edge am-edge--dashed" d="M491.7,49.8 L723.6,71.4 Q955.5,93 955.5,117.8 Q955.5,142.5 955.5,167.3 Q955.5,192 955.5,208 Q955.5,224 955.5,244.3 Q955.5,264.5 955.5,289.3 Q955.5,314 1000.9,330 L1046.2,346" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="897" y="183" width="117" height="18" rx="3"/><text x="955.5" y="192" text-anchor="middle" dominant-baseline="central">проверка раз в час</text></g><path class="am-edge am-edge--dashed" d="M357.4,55.9 L256.6,74.4 Q155.8,93 155.8,109 L155.8,125" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="92.6" y="84" width="126.4" height="18" rx="3"/><text x="155.8" y="93" text-anchor="middle" dominant-baseline="central">оповещение при сбое</text></g></g><g><g class="am-node am-node--round"><rect class="am-node-shape" x="117.8" y="125" width="76" height="35" rx="17.5"/><text x="155.8" y="142.5" text-anchor="middle" dominant-baseline="central">Вы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="42" y="575" width="152.3" height="52" rx="3"/><text x="118.1" y="592.5" text-anchor="middle" dominant-baseline="central">Темы Работа Личное</text><text x="118.1" y="609.5" text-anchor="middle" dominant-baseline="central">Файлы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="305.8" y="247" width="159.6" height="35" rx="3"/><text x="385.6" y="264.5" text-anchor="middle" dominant-baseline="central">Тема Напоминания 48</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="117" y="247" width="152.8" height="35" rx="3"/><text x="193.4" y="264.5" text-anchor="middle" dominant-baseline="central">Темы Задачи 90 и 92</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1044.7" y="346" width="102.4" height="35" rx="3"/><text x="1095.9" y="363.5" text-anchor="middle" dominant-baseline="central">Бот aiogram</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="722.4" y="460.5" width="142.1" height="35" rx="3"/><text x="793.4" y="478" text-anchor="middle" dominant-baseline="central">Распознавание stt</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1114.7" y="859" width="134.6" height="35" rx="3"/><text x="1182" y="876.5" text-anchor="middle" dominant-baseline="central">Claude Haiku API</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1454.2" y="859" width="129.9" height="35" rx="3"/><text x="1519.2" y="876.5" text-anchor="middle" dominant-baseline="central">Google Calendar</text></g><g class="am-node am-node--round"><rect class="am-node-shape" x="1318.1" y="1004" width="82.1" height="35" rx="17.5"/><text x="1359.1" y="1021.5" text-anchor="middle" dominant-baseline="central">iPhone</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="1295.7" y="460.5" width="112" height="35" rx="3"/><text x="1351.7" y="478" text-anchor="middle" dominant-baseline="central">Модуль волта</text></g><g class="am-node am-node--db"><path class="am-node-shape" d="M1022.8,452 A65.6,7 0 0 1 1154,452 V504 A65.6,7 0 0 1 1022.8,504 Z"/><path class="am-node-shape" d="M1022.8,452 A65.6,7 0 0 0 1154,452"/><text x="1088.4" y="473.5" text-anchor="middle" dominant-baseline="central">SQLite журнал и</text><text x="1088.4" y="490.5" text-anchor="middle" dominant-baseline="central">задачи</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="1278.7" y="583.5" width="146" height="35" rx="3"/><text x="1351.7" y="601" text-anchor="middle" dominant-baseline="central">Папка TWH на VPS</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="1413.3" y="247" width="141.1" height="35" rx="3"/><text x="1483.8" y="264.5" text-anchor="middle" dominant-baseline="central">Веб-сервис задач</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="1290.2" y="714" width="123.2" height="35" rx="3"/><text x="1351.7" y="731.5" text-anchor="middle" dominant-baseline="central">Клиент ob sync</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1292.5" y="859" width="118.5" height="35" rx="3"/><text x="1351.7" y="876.5" text-anchor="middle" dominant-baseline="central">Obsidian Sync</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1561.7" y="1004" width="132" height="35" rx="3"/><text x="1627.7" y="1021.5" text-anchor="middle" dominant-baseline="central">Obsidian на Mac</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="1551.6" y="1103" width="152.3" height="52" rx="3"/><text x="1627.7" y="1120.5" text-anchor="middle" dominant-baseline="central">Claude Code только</text><text x="1627.7" y="1137.5" text-anchor="middle" dominant-baseline="central">вики</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="521.4" y="583.5" width="145" height="35" rx="3"/><text x="593.9" y="601" text-anchor="middle" dominant-baseline="central">Бэкап вне сервера</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="357.4" y="26" width="134.3" height="35" rx="3"/><text x="424.5" y="43.5" text-anchor="middle" dominant-baseline="central">Контроль на Mac</text></g></g></svg></figure></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-B" style="grid-column: span 4">
-<header class="am-panel-head"><span class="am-panel-id">B</span><h2>2. Как сейчас</h2><span class="am-panel-meta">выделено: уйдёт</span></header>
+<header class="am-panel-head"><span class="am-panel-id">B</span><h2>2. Как было до переноса</h2><span class="am-panel-meta">выделено: уходит</span></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 1334 892" width="1334" height="892" role="img" aria-label="流程图：Вы、Темы Работа Личное Файлы、Тема Напоминания 48、Темы Задачи 90 и 92、Бот aiogram、SQLite bridge.db、Распознавание stt、Claude Haiku API" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g><rect class="am-cluster" x="327.6" y="26" width="205.6" height="250" rx="4"/><text class="am-cluster-label" x="335.6" y="40">Telegram</text><rect class="am-cluster" x="327.6" y="296" width="781.4" height="250" rx="4"/><text class="am-cluster-label" x="335.6" y="310">KZ VPS в Docker</text><rect class="am-cluster" x="14" y="713.5" width="768.1" height="152.5" rx="4"/><text class="am-cluster-label" x="22" y="727.5">Mac обязателен</text><rect class="am-cluster" x="920.8" y="566" width="188.1" height="233" rx="4"/><text class="am-cluster-label" x="928.8" y="580">Облачные сервисы</text></g><g><path class="am-edge" d="M123.4,160 L180.1,191 Q236.7,222 282.2,222 Q327.6,222 340.9,222 L354.2,222" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="182.7" y="213" width="108" height="18" rx="3"/><text x="236.7" y="222" text-anchor="middle" dominant-baseline="central">пост, файл, голос</text></g><path class="am-edge" d="M129.4,142.5 L183.1,142.5 Q236.7,142.5 282.2,142.5 Q327.6,142.5 339.1,142.5 L350.6,142.5" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="196.3" y="133.5" width="80.8" height="18" rx="3"/><text x="236.7" y="142.5" text-anchor="middle" dominant-baseline="central">напоминание</text></g><path class="am-edge" d="M127.2,125 L182,98.3 Q236.7,71.5 282.2,71.5 Q327.6,71.5 340.8,71.5 L354,71.5" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="189.5" y="62.5" width="94.4" height="18" rx="3"/><text x="236.7" y="71.5" text-anchor="middle" dominant-baseline="central">задача, кнопка</text></g><path class="am-edge" d="M506.5,222 L519.8,222 Q533.2,222 563.5,337.3 Q593.8,452.5 632.6,433.3 L671.5,414" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="557.2" y="443.5" width="73.3" height="18" rx="3"/><text x="593.8" y="452.5" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M510.2,142.5 L521.7,142.5 Q533.2,142.5 563.5,252.8 Q593.8,363 624.7,372.2 L655.6,381.3" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="557.2" y="354" width="73.3" height="18" rx="3"/><text x="593.8" y="363" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M506.8,71.5 L520,71.5 Q533.2,71.5 563.5,198.3 Q593.8,325 636.4,352 L679.1,379" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="557.2" y="316" width="73.3" height="18" rx="3"/><text x="593.8" y="325" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M720.4,414 L751.2,453.8 Q782.1,493.5 816.8,493.5 Q851.5,493.5 886.2,493.5 Q920.8,493.5 934.7,493.5 L948.7,493.5" marker-end="url(#am2-arrow)"/><path class="am-edge" d="M757.9,409.4 L770,412.5 Q782.1,415.5 816.8,415.5 Q851.5,415.5 886.2,415.5 Q920.8,415.5 932.3,415.5 L943.8,415.5" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="817.5" y="406.5" width="68" height="18" rx="3"/><text x="851.5" y="415.5" text-anchor="middle" dominant-baseline="central">голосовые</text></g><path class="am-edge" d="M746.1,379 L764.1,371 Q782.1,363 816.8,363 Q851.5,363 886.2,363 Q920.8,363 965.3,514 L1009.8,665" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="806.1" y="354" width="90.7" height="18" rx="3"/><text x="851.5" y="363" text-anchor="middle" dominant-baseline="central">разбор текста</text></g><path class="am-edge" d="M725.2,379 L753.7,352 Q782.1,325 816.8,325 Q851.5,325 886.2,325 Q920.8,325 965,459.5 L1009.2,594" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="823.9" y="316" width="55.1" height="18" rx="3"/><text x="851.5" y="325" text-anchor="middle" dominant-baseline="central">событие</text></g><path class="am-edge" d="M1079.9,611.5 L1094.4,611.5 Q1109,611.5 1141.2,611.5 Q1173.4,611.5 1213.1,638.3 L1252.9,665" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="1133" y="602.5" width="80.8" height="18" rx="3"/><text x="1173.4" y="611.5" text-anchor="middle" dominant-baseline="central">уведомление</text></g><path class="am-edge" d="M145.9,816.9 L191.3,822.8 Q236.7,828.8 282.2,828.8 Q327.6,828.8 376.4,663.9 L425.2,499" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="169.9" y="819.8" width="133.7" height="18" rx="3"/><text x="236.7" y="828.8" text-anchor="middle" dominant-baseline="central">ssh -L, pull, ack, send</text></g><path class="am-edge" d="M501.8,481.5 L517.5,481.5 Q533.2,481.5 563.5,481.5 Q593.8,481.5 638.6,447.8 L683.5,414" marker-end="url(#am2-arrow)"/><path class="am-edge" d="M145.9,801.2 L191.3,794.1 Q236.7,787 282.2,787 Q327.6,787 349.8,787 L371.9,787" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="170" y="778" width="133.5" height="18" rx="3"/><text x="236.7" y="787" text-anchor="middle" dominant-baseline="central">Inbox и посты заметок</text></g><path class="am-edge" d="M488.8,789.1 L511,789.9 Q533.2,790.8 563.5,790.8 Q593.8,790.8 624.1,795.8 L654.4,800.9" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="562.7" y="781.8" width="62.2" height="18" rx="3"/><text x="593.8" y="790.8" text-anchor="middle" dominant-baseline="central">claude -p</text></g><path class="am-edge" d="M654.4,818.6 L624.1,823.7 Q593.8,828.8 563.5,828.8 Q533.2,828.8 503.3,816.6 L473.5,804.5" marker-end="url(#am2-arrow)"/><g class="am-edge-label"><rect x="576.9" y="819.8" width="33.7" height="18" rx="3"/><text x="593.8" y="828.8" text-anchor="middle" dominant-baseline="central">Wiki</text></g><path class="am-edge" d="M484.1,769.5 L508.6,761.5 Q533.2,753.5 563.5,753.5 Q593.8,753.5 650.3,753.5 Q706.8,753.5 744.4,753.5 Q782.1,753.5 816.8,753.5 Q851.5,753.5 886.2,753.5 Q920.8,753.5 938.3,753.5 L955.7,753.5" marker-end="url(#am2-arrow)"/><path class="am-edge" d="M1074.2,753.5 L1091.6,753.5 Q1109,753.5 1141.2,753.5 Q1173.4,753.5 1213.1,726.8 L1252.9,700" marker-end="url(#am2-arrow)"/></g><g><g class="am-node am-node--round"><rect class="am-node-shape" x="53.4" y="125" width="76" height="35" rx="17.5"/><text x="91.4" y="142.5" text-anchor="middle" dominant-baseline="central">Вы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="354.2" y="196" width="152.3" height="52" rx="3"/><text x="430.4" y="213.5" text-anchor="middle" dominant-baseline="central">Темы Работа Личное</text><text x="430.4" y="230.5" text-anchor="middle" dominant-baseline="central">Файлы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="350.6" y="125" width="159.6" height="35" rx="3"/><text x="430.4" y="142.5" text-anchor="middle" dominant-baseline="central">Тема Напоминания 48</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="354" y="54" width="152.8" height="35" rx="3"/><text x="430.4" y="71.5" text-anchor="middle" dominant-baseline="central">Темы Задачи 90 и 92</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="655.6" y="379" width="102.4" height="35" rx="3"/><text x="706.8" y="396.5" text-anchor="middle" dominant-baseline="central">Бот aiogram</text></g><g class="am-node am-node--db"><path class="am-node-shape" d="M948.7,476 A66.3,7 0 0 1 1081.2,476 V511 A66.3,7 0 0 1 948.7,511 Z"/><path class="am-node-shape" d="M948.7,476 A66.3,7 0 0 0 1081.2,476"/><text x="1014.9" y="497.5" text-anchor="middle" dominant-baseline="central">SQLite bridge.db</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="943.8" y="398" width="142.1" height="35" rx="3"/><text x="1014.9" y="415.5" text-anchor="middle" dominant-baseline="central">Распознавание stt</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="947.6" y="665" width="134.6" height="35" rx="3"/><text x="1014.9" y="682.5" text-anchor="middle" dominant-baseline="central">Claude Haiku API</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="950" y="594" width="129.9" height="35" rx="3"/><text x="1014.9" y="611.5" text-anchor="middle" dominant-baseline="central">Google Calendar</text></g><g class="am-node am-node--round"><rect class="am-node-shape" x="1237.8" y="665" width="82.1" height="35" rx="17.5"/><text x="1278.9" y="682.5" text-anchor="middle" dominant-baseline="central">iPhone</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="37" y="792.3" width="108.9" height="35" rx="3"/><text x="91.4" y="809.8" text-anchor="middle" dominant-baseline="central">Синк sync.py</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="358.9" y="464" width="142.9" height="35" rx="3"/><text x="430.4" y="481.5" text-anchor="middle" dominant-baseline="central">API localhost 8088</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="371.9" y="769.5" width="116.9" height="35" rx="3"/><text x="430.4" y="787" text-anchor="middle" dominant-baseline="central">Волт Obsidian</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="654.4" y="792.3" width="104.7" height="35" rx="3"/><text x="706.8" y="809.8" text-anchor="middle" dominant-baseline="central">Claude Code</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="955.7" y="736" width="118.5" height="35" rx="3"/><text x="1014.9" y="753.5" text-anchor="middle" dominant-baseline="central">Obsidian Sync</text></g></g></svg></figure></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-C" style="grid-column: span 2">
@@ -455,18 +455,18 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </thead>
 <tbody><tr>
 <td>Клиент <code>ob sync</code></td>
-<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>новое</span></td>
-<td>отдельный контейнер, связывает VPS с Obsidian Sync</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
+<td>отдельный контейнер, связывает VPS с Obsidian Sync в обе стороны</td>
 </tr>
 <tr>
 <td>Папка <code>TWH</code> на VPS</td>
-<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>новое</span></td>
-<td>только <code>TWH</code>, остальные папки исключены</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
+<td>остальные папки исключены, в корне лежат <code>CLAUDE.md</code> и <code>AGENTS.md</code></td>
 </tr>
 <tr>
 <td>Модуль волта в боте</td>
-<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>новое</span></td>
-<td>пишет Inbox и отправляет заметки в темы</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>частично</span></td>
+<td>пишет Inbox, отправка заметок в темы на этапе 3</td>
 </tr>
 <tr>
 <td>Бэкап вне сервера</td>
@@ -480,23 +480,28 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td>SQLite</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>меняется</span></td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
 <td>журнал бота и sha256 заметок вместо <code>state.db</code> на Mac</td>
 </tr>
 <tr>
 <td>Claude Code на Mac</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>меняется</span></td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
 <td>только вики, без связи с VPS</td>
 </tr>
 <tr>
 <td>launchd на Mac</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>меняется</span></td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
 <td>запускает Obsidian и сборку вики</td>
 </tr>
 <tr>
-<td><code>sync.py</code>: pull и push</td>
+<td><code>sync.py</code>: pull</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>запасной</span></td>
+<td>очередь пуста, остаётся для отката</td>
+</tr>
+<tr>
+<td><code>sync.py</code>: push</td>
 <td><span class="am-status am-status--no"><span class="am-status-icon" aria-hidden="true">✗</span>уходит</span></td>
-<td>эту работу выполняет модуль волта</td>
+<td>эту работу выполнит модуль волта</td>
 </tr>
 <tr>
 <td>SSH-туннель</td>
@@ -510,7 +515,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td>Протокол ack</td>
-<td><span class="am-status am-status--no"><span class="am-status-icon" aria-hidden="true">✗</span>уходит</span></td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>внутри бота</span></td>
 <td>запись и подтверждение идут в одном процессе</td>
 </tr>
 <tr>
@@ -527,7 +532,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-D" style="grid-column: span 2">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>4. Что это даёт</h2><span class="am-panel-meta">ожидания, замерим на пробе</span></header>
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>4. Что это даёт</h2><span class="am-panel-meta">замеры 01.11.2026</span></header>
 <div class="am-panel-body"><div class="am-md"><div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -539,12 +544,12 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tbody><tr>
 <td>Запись доходит до волта</td>
 <td>до суток</td>
-<td>ожидаемо до минуты</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>2 секунды, до устройств через Sync</span></td>
 </tr>
 <tr>
 <td>Нужен включённый Mac</td>
 <td>для всего</td>
-<td>только для вики</td>
+<td>для вики и пока для отправки заметок</td>
 </tr>
 <tr>
 <td>Нужно открытое приложение Obsidian на Mac</td>
@@ -554,7 +559,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tr>
 <td>Запись защищена копией вне VPS</td>
 <td><span class="am-status am-status--no"><span class="am-status-icon" aria-hidden="true">✗</span>нет</span></td>
-<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>да, в Obsidian Sync</span></td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>да, в Obsidian Sync и снимках на Mac</span></td>
 </tr>
 <tr>
 <td>Заметка с iPhone доходит до Telegram</td>
@@ -564,11 +569,11 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tr>
 <td>Память VPS</td>
 <td>без изменений</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>около +40 МБ, оценка</span></td>
+<td>warn плюс 42 МБ, замер <code>ob</code></td>
 </tr>
 </tbody></table></div>
 </div>
-<div class="am-callout am-callout--warn" role="note"><div class="am-callout-title">Главный минус</div><div class="am-callout-body am-md"><p>На VPS появятся вход в Obsidian и пароль E2E, если он есть. При взломе сервера доступ получит весь волт, а не только <code>TWH</code>.</p>
+<div class="am-callout am-callout--warn" role="note"><div class="am-callout-title">Главный минус</div><div class="am-callout-body am-md"><p>На VPS лежат вход в Obsidian и пароль E2E. При взломе сервера доступ получит весь волт, а не только <code>TWH</code>. Владелец принял этот риск 01.11.2026.</p>
 </div></div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-E" style="grid-column: span 2">
@@ -615,7 +620,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </div>
 </div>
 </main>
-<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 16:20</footer>
+<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 16:52</footer>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 template: sheet
 theme: blueprint
@@ -623,9 +628,9 @@ title: Vault Bridge — предлагаемая архитектура
 subtitle: Синхронизация переезжает на VPS, сборка вики остаётся на Mac
 cols: 4
 date: 01.11.2026
-status: внедряется по этапам
+status: этап 2 включён, этап 3 впереди
 ---
-Сообщение попадает в Obsidian сразу с сервера, без Mac. Mac отвечает только за вики: если он выключен, вики обновится позже, а всё остальное продолжит работать. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.
+Сообщение уже попадает в Obsidian сразу с сервера, без Mac. Осталось перенести отправку заметок в Telegram: тогда Mac будет отвечать только за вики, а всё остальное продолжит работать без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.
 
 ## 1. Как будет {span=4 meta=&quot;выделено: новое или изменённое&quot;}
 ```flow TB
@@ -661,7 +666,7 @@ group Mac необязателен: Obsidian на Mac, Claude Code только 
 group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidian Sync
 ```
 
-## 2. Как сейчас {span=4 meta=&quot;выделено: уйдёт&quot;}
+## 2. Как было до переноса {span=4 meta=&quot;выделено: уходит&quot;}
 ```flow LR
 (Вы) -&gt; Темы Работа Личное Файлы: пост, файл, голос
 Вы -&gt; Тема Напоминания 48: напоминание
@@ -690,33 +695,34 @@ group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidi
 ## 3. Что меняется {span=2 meta=&quot;компонент за компонентом&quot;}
 | Компонент | Статус | Что происходит |
 |---|---|---|
-| Клиент `ob sync` | ok новое | отдельный контейнер, связывает VPS с Obsidian Sync |
-| Папка `TWH` на VPS | ok новое | только `TWH`, остальные папки исключены |
-| Модуль волта в боте | ok новое | пишет Inbox и отправляет заметки в темы |
+| Клиент `ob sync` | ok работает | отдельный контейнер, связывает VPS с Obsidian Sync в обе стороны |
+| Папка `TWH` на VPS | ok работает | остальные папки исключены, в корне лежат `CLAUDE.md` и `AGENTS.md` |
+| Модуль волта в боте | warn частично | пишет Inbox, отправка заметок в темы на этапе 3 |
 | Бэкап вне сервера | ok готово | копия базы и секретов на другой машине |
 | Контроль на Mac | ok готово | проверяет VPS раз в час, оповещает при сбое |
-| SQLite | warn меняется | журнал бота и sha256 заметок вместо `state.db` на Mac |
-| Claude Code на Mac | warn меняется | только вики, без связи с VPS |
-| launchd на Mac | warn меняется | запускает Obsidian и сборку вики |
-| `sync.py`: pull и push | no уходит | эту работу выполняет модуль волта |
+| SQLite | warn этап 3 | журнал бота и sha256 заметок вместо `state.db` на Mac |
+| Claude Code на Mac | warn этап 3 | только вики, без связи с VPS |
+| launchd на Mac | warn этап 3 | запускает Obsidian и сборку вики |
+| `sync.py`: pull | warn запасной | очередь пуста, остаётся для отката |
+| `sync.py`: push | no уходит | эту работу выполнит модуль волта |
 | SSH-туннель | no уходит | Mac не обращается к VPS |
 | HTTP API, порт 8088 | warn зависит от веба | останется, только если появится веб-сервис |
-| Протокол ack | no уходит | запись и подтверждение идут в одном процессе |
+| Протокол ack | ok внутри бота | запись и подтверждение идут в одном процессе |
 | stt, Haiku, Calendar | без изменений | голос и напоминания работают как раньше |
 | Таблица `tasks` | ok готово | база трекера, файлы в `TWH/Tasks` станут её копией |
 
-## 4. Что это даёт {span=2 meta=&quot;ожидания, замерим на пробе&quot;}
+## 4. Что это даёт {span=2 meta=&quot;замеры 01.11.2026&quot;}
 | Показатель | Сейчас | Станет |
 |---|---|---|
-| Запись доходит до волта | до суток | ожидаемо до минуты |
-| Нужен включённый Mac | для всего | только для вики |
+| Запись доходит до волта | до суток | ok 2 секунды, до устройств через Sync |
+| Нужен включённый Mac | для всего | для вики и пока для отправки заметок |
 | Нужно открытое приложение Obsidian на Mac | да | только для вики |
-| Запись защищена копией вне VPS | no нет | ok да, в Obsidian Sync |
+| Запись защищена копией вне VPS | no нет | ok да, в Obsidian Sync и снимках на Mac |
 | Заметка с iPhone доходит до Telegram | если Obsidian открыт на Mac | ok без Mac |
-| Память VPS | без изменений | warn около +40 МБ, оценка |
+| Память VPS | без изменений | warn плюс 42 МБ, замер `ob` |
 
 ```callout warn Главный минус
-На VPS появятся вход в Obsidian и пароль E2E, если он есть. При взломе сервера доступ получит весь волт, а не только `TWH`.
+На VPS лежат вход в Obsidian и пароль E2E. При взломе сервера доступ получит весь волт, а не только `TWH`. Владелец принял этот риск 01.11.2026.
 ```
 
 ## 5. Новый путь записи {span=2 meta=&quot;сценарий 1&quot;}

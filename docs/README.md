@@ -8,3 +8,4 @@
 | [architecture-proposed.html](architecture-proposed.html) | целевая схема и что меняется |
 | [wiki-build.html](wiki-build.html) | как собирается вики: вход, шаги, принципы, защита |
 | [migration-plan.md](migration-plan.md) | план и статус переноса синхронизации на VPS |
+| [testing.md](testing.md) | слои тестов, сквозные сценарии, чек-лист после выкатки |

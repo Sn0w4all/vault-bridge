@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Any
 
 import structlog
-from aiogram import Bot, Router
+from aiogram import Bot, F, Router
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
-from bridge import db, reminders, stt, tg
+from bridge import db, reminders, stt, tasks, tg
 from bridge.md_render import Entity, entities_to_md, forward_line
 from config import VAULT_BLOCKS, settings
 
@@ -173,6 +173,23 @@ async def cmd_status(message: Message) -> None:
     await message.reply(f"В очереди: {s['pending']} · всего сообщений: {s['total']}")
 
 
+@router.message(Command("list"))
+async def cmd_list(message: Message, bot: Bot) -> None:
+    """The whole list, in its own topic."""
+    area = _task_area(message)
+    if area and not await tasks.send_digest(bot, area, full=True):
+        await message.reply("Открытых задач нет.")
+
+
+@router.callback_query(F.data.startswith(tasks.CALLBACK))
+async def on_task_button(query: CallbackQuery, bot: Bot) -> None:
+    chat = query.message.chat.id if query.message else None
+    if query.from_user.id != settings.owner_id or chat != settings.group_id:
+        await query.answer()
+        return
+    await query.answer(await tasks.press(bot, query.data or ""))
+
+
 async def _store(message: Message, bot: Bot) -> None:
     block = _vault_block(message)
     if block is None:
@@ -242,17 +259,26 @@ def _reply_target(message: Message) -> int | None:
     return target.message_id
 
 
-async def _reminder_voice(message: Message, bot: Bot) -> None:
-    """Voice in the reminders topic: transcribe, then treat the text like a typed reminder."""
+def _task_area(message: Message) -> str | None:
+    if message.chat.id != settings.group_id:
+        return None
+    if not message.from_user or message.from_user.id != settings.owner_id:
+        return None
+    return settings.area_for_thread(message.message_thread_id)
+
+
+async def _transcribed(message: Message, bot: Bot) -> list[str]:
+    """Voice in a Telegram-only topic: its text, file removed. Failures are answered here."""
     speech = [
         f for f in collect_files(message)
         if f["status"] == "pending" and stt.SPEECH_NAME.search(f["name"])
     ]
     if not speech or not settings.stt_url:
-        return
+        return []
     chat_id, msg_id, thread = message.chat.id, message.message_id, message.message_thread_id or 0
     await download_pending(bot, speech)
     await tg.react(bot, chat_id, msg_id, RECEIVED)
+    texts = []
     for f in speech:
         if f["status"] != "ok":
             continue
@@ -264,9 +290,18 @@ async def _reminder_voice(message: Message, bot: Bot) -> None:
             continue
         finally:
             (Path(settings.files_dir) / f["name"]).unlink(missing_ok=True)
-        if not text:
+        if text:
+            texts.append(text)
+        else:
             await stt.send_reply(bot, chat_id, thread, msg_id, "(речь не распознана)")
-        elif settings.reminders_ready:
+    return texts
+
+
+async def _reminder_voice(message: Message, bot: Bot) -> None:
+    """Voice in the reminders topic: transcribe, then treat the text like a typed reminder."""
+    chat_id, msg_id, thread = message.chat.id, message.message_id, message.message_thread_id or 0
+    for text in await _transcribed(message, bot):
+        if settings.reminders_ready:
             await reminders.submit(
                 bot, chat_id, msg_id, text, voice=True, reply_to=_reply_target(message)
             )
@@ -294,12 +329,35 @@ async def _reminder_message(message: Message, bot: Bot) -> None:
         await _reminder_text(message, bot)
 
 
+async def _task_voice(message: Message, bot: Bot, area: str) -> None:
+    for text in await _transcribed(message, bot):
+        task_id = await tasks.accept(area, message.chat.id, message.message_id, text, voice=True)
+        await tasks.process(bot, task_id)
+
+
+async def _task_text(message: Message, bot: Bot, area: str) -> None:
+    """Stored before the handler returns, so a crash makes Telegram redeliver, not lose it."""
+    text = (message.text or message.caption or "").strip()
+    if not text or text.startswith("/"):
+        return
+    if message.edit_date is None:
+        await tg.react(bot, message.chat.id, message.message_id, RECEIVED)
+    task_id = await tasks.accept(area, message.chat.id, message.message_id, text, voice=False)
+    _spawn(tasks.process(bot, task_id))
+
+
 @router.message()
 async def on_message(message: Message, bot: Bot) -> None:
     if _in_reminders_topic(message):
         _spawn(_reminder_message(message, bot))
         return
-    await _store(message, bot)
+    area = _task_area(message)
+    if area is None:
+        await _store(message, bot)
+    elif message.voice or message.audio or message.video_note:
+        _spawn(_task_voice(message, bot, area))
+    else:
+        await _task_text(message, bot, area)
 
 
 @router.edited_message()
@@ -307,7 +365,11 @@ async def on_edited(message: Message, bot: Bot) -> None:
     if _in_reminders_topic(message):
         _spawn(_reminder_text(message, bot))
         return
-    await _store(message, bot)
+    area = _task_area(message)
+    if area is None:
+        await _store(message, bot)
+    else:
+        await _task_text(message, bot, area)
 
 
 async def retry_files_once(bot: Bot) -> int:

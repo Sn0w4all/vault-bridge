@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     topic_tech: int = 0
     # Reminders → Google Calendar. Not a vault block: never mirrored to the Mac.
     topic_reminders: int = 0
+    # Task lists. Not vault blocks either: tasks live in the `tasks` table.
+    topic_tasks_work: int = 0
+    topic_tasks_personal: int = 0
+    # Morning digest of each list, local time. The work list skips weekends.
+    digest_hour: int = 8
 
     # --- voice transcription ---
     # URL of the stt container (http://stt:8099); empty turns transcription off.
@@ -97,6 +102,16 @@ class Settings(BaseSettings):
         for block, tid in self.topics.items():
             if tid and tid == thread_id:
                 return block
+        return None
+
+    @property
+    def task_topics(self) -> dict[str, int]:
+        return {"work": self.topic_tasks_work, "personal": self.topic_tasks_personal}
+
+    def area_for_thread(self, thread_id: int | None) -> str | None:
+        for area, tid in self.task_topics.items():
+            if tid and tid == thread_id:
+                return area
         return None
 
     @property

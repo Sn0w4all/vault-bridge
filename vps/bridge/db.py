@@ -78,6 +78,31 @@ async def init_db() -> None:
             )
             """
         )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tasks (
+                id           INTEGER PRIMARY KEY,
+                area         TEXT    NOT NULL,
+                chat_id      INTEGER,
+                msg_id       INTEGER,
+                text         TEXT    NOT NULL,
+                voice        INTEGER NOT NULL DEFAULT 0,
+                title        TEXT    NOT NULL,
+                status       TEXT    NOT NULL DEFAULT 'open',
+                due          TEXT,
+                person       TEXT,
+                parse_state  TEXT    NOT NULL DEFAULT 'new',
+                reply_msg_id INTEGER,
+                attempts     INTEGER NOT NULL DEFAULT 0,
+                last_error   TEXT,
+                created_at   TEXT    NOT NULL,
+                updated_at   TEXT    NOT NULL,
+                closed_at    TEXT,
+                UNIQUE (chat_id, msg_id)
+            )
+            """
+        )
+        await db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
         await db.commit()
 
 
@@ -320,3 +345,100 @@ async def reminders_unfinished() -> list[dict[str, Any]]:
             "SELECT * FROM reminders WHERE status IN ('new', 'retry') ORDER BY created_at"
         ) as cur:
             return [r for r in (_reminder(x) for x in await cur.fetchall()) if r]
+
+
+# --- tasks (work and personal lists) ----------------------------------------------------
+# status: open | waiting | done | dropped. due: local date, YYYY-MM-DD.
+# parse_state: new | retry (transient failure) | done | failed (title stays the raw text).
+# chat_id and msg_id stay empty for a task that did not come from Telegram.
+_TASK_COLS = {"title", "status", "due", "person", "parse_state", "reply_msg_id",
+              "attempts", "last_error", "closed_at"}
+
+
+def _task(r: aiosqlite.Row) -> dict[str, Any]:
+    d = dict(r)
+    d["voice"] = bool(d["voice"])
+    return d
+
+
+async def task_upsert(
+    area: str, chat_id: int, msg_id: int, text: str, title: str, voice: bool
+) -> int:
+    """Create a task or take in an edit; an edit keeps its status, due date and card."""
+    ts = now()
+    async with aiosqlite.connect(_DB_PATH) as db:
+        cur = await db.execute(
+            """
+            INSERT INTO tasks (area, chat_id, msg_id, text, title, voice, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (chat_id, msg_id) DO UPDATE SET
+                text = excluded.text, title = excluded.title, parse_state = 'new',
+                attempts = 0, last_error = NULL, updated_at = excluded.updated_at
+            RETURNING id
+            """,
+            (area, chat_id, msg_id, text, title, int(voice), ts, ts),
+        )
+        row = await cur.fetchone()
+        await db.commit()
+    assert row is not None
+    return int(row[0])
+
+
+async def task_get(task_id: int) -> dict[str, Any] | None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)) as cur:
+            row = await cur.fetchone()
+    return _task(row) if row else None
+
+
+async def task_update(task_id: int, **fields: Any) -> None:
+    bad = set(fields) - _TASK_COLS
+    if bad:
+        raise ValueError(f"unknown task columns: {sorted(bad)}")
+    sets = ", ".join(f"{k} = ?" for k in fields) + ", updated_at = ?"
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            f"UPDATE tasks SET {sets} WHERE id = ?", (*fields.values(), now(), task_id)
+        )
+        await db.commit()
+
+
+async def tasks_active(area: str) -> list[dict[str, Any]]:
+    """Open and waiting tasks of one list: nearest due date first, undated last."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT * FROM tasks WHERE area = ? AND status IN ('open', 'waiting')
+            ORDER BY due IS NULL, due, created_at, id
+            """,
+            (area,),
+        ) as cur:
+            return [_task(r) for r in await cur.fetchall()]
+
+
+async def tasks_unparsed() -> list[dict[str, Any]]:
+    """Rows a crash or a transient failure left without parsed fields."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM tasks WHERE parse_state IN ('new', 'retry') ORDER BY created_at, id"
+        ) as cur:
+            return [_task(r) for r in await cur.fetchall()]
+
+
+async def kv_get(key: str) -> str | None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute("SELECT v FROM kv WHERE k = ?", (key,)) as cur:
+            row = await cur.fetchone()
+    return str(row[0]) if row else None
+
+
+async def kv_set(key: str, value: str) -> None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v",
+            (key, value),
+        )
+        await db.commit()

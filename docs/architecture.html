@@ -430,14 +430,14 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
 </div>
 <main class="am-sheet">
-<header class="am-head"><h1>Vault Bridge — архитектура</h1><p class="am-sub">Telegram-группа с темами, Obsidian-волт, голосовые и напоминания в Google Calendar</p><div class="am-head-meta"><span><b>date</b>31.10.2026</span><span><b>status</b>текущее состояние, перенос на VPS идёт</span></div><div class="am-intro am-md"><div class="am-md"><p>Сервер на VPS всегда принимает сообщения и ничего не теряет. Mac раз в сутки переносит их в волт и собирает вики. Голос и напоминания обрабатываются на сервере сразу.</p>
+<header class="am-head"><h1>Vault Bridge — архитектура</h1><p class="am-sub">Telegram-группа с темами, Obsidian-волт, голосовые, напоминания и задачи</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>текущее состояние, перенос на VPS идёт</span></div><div class="am-intro am-md"><div class="am-md"><p>Сервер на VPS всегда принимает сообщения и ничего не теряет. Mac раз в сутки переносит их в волт и собирает вики. Голос, напоминания и задачи обрабатываются на сервере сразу.</p>
 </div></div></header>
 <div class="am-frame">
 <div class="am-ruler am-ruler--top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--bottom" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="am-ruler am-ruler--right" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
 <div class="am-grid" style="--cols: 4">
 <section class="am-panel am-span-wide" id="panel-A" style="grid-column: span 4">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>1. Компоненты и связи</h2><span class="am-panel-meta">выделено: активные узлы; пунктир: контроль и проба</span></header>
-<div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 1473 896" width="1473" height="896" role="img" aria-label="流程图：Вы、Темы Работа Личное Файлы、Тема Напоминания 48、Бот aiogram、SQLite inbox и reminders、Распознавание stt、Claude Haiku API、Google Calendar" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g><rect class="am-cluster" x="407.2" y="26" width="205.6" height="179" rx="4"/><text class="am-cluster-label" x="415.2" y="40">Telegram</text><rect class="am-cluster" x="407.2" y="225" width="840.1" height="266" rx="4"/><text class="am-cluster-label" x="415.2" y="239">KZ VPS в Docker</text><rect class="am-cluster" x="14" y="658.5" width="906.4" height="211.5" rx="4"/><text class="am-cluster-label" x="22" y="672.5">Mac по расписанию</text><rect class="am-cluster" x="1059.2" y="511" width="188.1" height="233" rx="4"/><text class="am-cluster-label" x="1067.2" y="525">Облачные сервисы</text></g><g><path class="am-edge" d="M151.3,97.4 L224.8,124.2 Q298.4,151 352.8,151 Q407.2,151 420.5,151 L433.8,151" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="244.4" y="142" width="108" height="18" rx="3"/><text x="298.4" y="151" text-anchor="middle" dominant-baseline="central">пост, файл, голос</text></g><path class="am-edge" d="M151.3,81 L224.8,76.3 Q298.4,71.5 352.8,71.5 Q407.2,71.5 418.7,71.5 L430.2,71.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="257.9" y="62.5" width="80.8" height="18" rx="3"/><text x="298.4" y="71.5" text-anchor="middle" dominant-baseline="central">напоминание</text></g><path class="am-edge" d="M586.1,151 L599.4,151 Q612.7,151 643,232.6 Q673.3,314.3 718.9,313.2 L764.5,312.2" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="636.7" y="305.3" width="73.3" height="18" rx="3"/><text x="673.3" y="314.3" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M589.7,71.5 L601.2,71.5 Q612.7,71.5 643,162.8 Q673.3,254 722.7,273.8 L772,293.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="636.7" y="245" width="73.3" height="18" rx="3"/><text x="673.3" y="254" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M833.1,328.5 L876.8,372.5 Q920.4,416.5 955.1,416.5 Q989.8,416.5 1024.5,416.5 Q1059.2,416.5 1076,416.5 L1092.8,416.5" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M866.9,320.3 L893.7,325.1 Q920.4,330 955.1,330 Q989.8,330 1024.5,330 Q1059.2,330 1070.7,330 L1082.2,330" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="955.8" y="321" width="68" height="18" rx="3"/><text x="989.8" y="330" text-anchor="middle" dominant-baseline="central">голосовые</text></g><path class="am-edge" d="M866.9,301.7 L893.7,296.9 Q920.4,292 955.1,292 Q989.8,292 1024.5,292 Q1059.2,292 1103.7,451 L1148.3,610" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="950.9" y="283" width="77.9" height="18" rx="3"/><text x="989.8" y="292" text-anchor="middle" dominant-baseline="central">разбор даты</text></g><path class="am-edge" d="M847.9,293.5 L884.1,273.8 Q920.4,254 955.1,254 Q989.8,254 1024.5,254 Q1059.2,254 1103.5,396.5 L1147.8,539" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="962.3" y="245" width="55.1" height="18" rx="3"/><text x="989.8" y="254" text-anchor="middle" dominant-baseline="central">событие</text></g><path class="am-edge" d="M1218.2,556.5 L1232.7,556.5 Q1247.3,556.5 1279.5,556.5 Q1311.7,556.5 1351.5,583.3 L1391.2,610" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1271.3" y="547.5" width="80.8" height="18" rx="3"/><text x="1311.7" y="556.5" text-anchor="middle" dominant-baseline="central">уведомление</text></g><path class="am-edge" d="M167.7,758.4 L233,764.2 Q298.4,770 352.8,770 Q407.2,770 456.1,596.5 L505,423" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="231.5" y="761" width="133.7" height="18" rx="3"/><text x="298.4" y="770" text-anchor="middle" dominant-baseline="central">ssh -L, pull, ack, send</text></g><path class="am-edge" d="M581.4,405.5 L597.1,405.5 Q612.7,405.5 643,405.5 Q673.3,405.5 731.3,367 L789.3,328.5" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M167.7,747.2 L233,739.6 Q298.4,732 352.8,732 Q407.2,732 429.3,732 L451.5,732" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="234.8" y="723" width="127.1" height="18" rx="3"/><text x="298.4" y="732" text-anchor="middle" dominant-baseline="central">Inbox и пост заметок</text></g><path class="am-edge" d="M568.4,734.1 L590.6,734.9 Q612.7,735.8 643,735.8 Q673.3,735.8 718.3,741.8 L763.4,747.8" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="642.2" y="726.8" width="62.2" height="18" rx="3"/><text x="673.3" y="735.8" text-anchor="middle" dominant-baseline="central">claude -p</text></g><path class="am-edge" d="M763.4,770.4 L718.3,783.8 Q673.3,797.3 643,797.3 Q612.7,797.3 575.1,773.4 L537.5,749.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="656.5" y="788.3" width="33.7" height="18" rx="3"/><text x="673.3" y="797.3" text-anchor="middle" dominant-baseline="central">Wiki</text></g><path class="am-edge" d="M563.6,714.5 L588.2,706.5 Q612.7,698.5 643,698.5 Q673.3,698.5 744.5,698.5 Q815.7,698.5 868.1,698.5 Q920.4,698.5 955.1,698.5 Q989.8,698.5 1024.5,698.5 Q1059.2,698.5 1076.6,698.5 L1094,698.5" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M1212.5,698.5 L1229.9,698.5 Q1247.3,698.5 1279.5,698.5 Q1311.7,698.5 1351.5,671.8 L1391.2,645" marker-end="url(#am1-arrow)"/><path class="am-edge am-edge--dashed" d="M189.5,824.5 L243.9,824.5 Q298.4,824.5 352.8,824.5 Q407.2,824.5 456.4,623.8 L505.6,423" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="213.5" y="815.5" width="169.6" height="18" rx="3"/><text x="298.4" y="824.5" text-anchor="middle" dominant-baseline="central">раз в час, бэкап раз в сутки</text></g><path class="am-edge am-edge--dashed" d="M897.4,445.5 L908.9,445.5 Q920.4,445.5 955.1,445.5 Q989.8,445.5 1024.5,445.5 Q1059.2,445.5 1102.9,563.3 L1146.7,681" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="944.4" y="436.5" width="90.7" height="18" rx="3"/><text x="989.8" y="445.5" text-anchor="middle" dominant-baseline="central">только чтение</text></g></g><g><g class="am-node am-node--round"><rect class="am-node-shape" x="75.3" y="66" width="76" height="35" rx="17.5"/><text x="113.3" y="83.5" text-anchor="middle" dominant-baseline="central">Вы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="433.8" y="125" width="152.3" height="52" rx="3"/><text x="509.9" y="142.5" text-anchor="middle" dominant-baseline="central">Темы Работа Личное</text><text x="509.9" y="159.5" text-anchor="middle" dominant-baseline="central">Файлы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="430.2" y="54" width="159.6" height="35" rx="3"/><text x="509.9" y="71.5" text-anchor="middle" dominant-baseline="central">Тема Напоминания 48</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="764.5" y="293.5" width="102.4" height="35" rx="3"/><text x="815.7" y="311" text-anchor="middle" dominant-baseline="central">Бот aiogram</text></g><g class="am-node am-node--db"><path class="am-node-shape" d="M1092.8,390.5 A60.4,7 0 0 1 1213.6,390.5 V442.5 A60.4,7 0 0 1 1092.8,442.5 Z"/><path class="am-node-shape" d="M1092.8,390.5 A60.4,7 0 0 0 1213.6,390.5"/><text x="1153.2" y="412" text-anchor="middle" dominant-baseline="central">SQLite inbox и</text><text x="1153.2" y="429" text-anchor="middle" dominant-baseline="central">reminders</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1082.2" y="312.5" width="142.1" height="35" rx="3"/><text x="1153.2" y="330" text-anchor="middle" dominant-baseline="central">Распознавание stt</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1085.9" y="610" width="134.6" height="35" rx="3"/><text x="1153.2" y="627.5" text-anchor="middle" dominant-baseline="central">Claude Haiku API</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1088.3" y="539" width="129.9" height="35" rx="3"/><text x="1153.2" y="556.5" text-anchor="middle" dominant-baseline="central">Google Calendar</text></g><g class="am-node am-node--round"><rect class="am-node-shape" x="1376.1" y="610" width="82.1" height="35" rx="17.5"/><text x="1417.2" y="627.5" text-anchor="middle" dominant-baseline="central">iPhone</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="58.8" y="736" width="108.9" height="35" rx="3"/><text x="113.3" y="753.5" text-anchor="middle" dominant-baseline="central">Синк sync.py</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="438.5" y="388" width="142.9" height="35" rx="3"/><text x="509.9" y="405.5" text-anchor="middle" dominant-baseline="central">API localhost 8088</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="451.5" y="714.5" width="116.9" height="35" rx="3"/><text x="509.9" y="732" text-anchor="middle" dominant-baseline="central">Волт Obsidian</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="763.4" y="737.3" width="104.7" height="35" rx="3"/><text x="815.7" y="754.8" text-anchor="middle" dominant-baseline="central">Claude Code</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1094" y="681" width="118.5" height="35" rx="3"/><text x="1153.2" y="698.5" text-anchor="middle" dominant-baseline="central">Obsidian Sync</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="37" y="807" width="152.5" height="35" rx="3"/><text x="113.3" y="824.5" text-anchor="middle" dominant-baseline="central">Контроль vps_guard</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="734" y="428" width="163.5" height="35" rx="3"/><text x="815.7" y="445.5" text-anchor="middle" dominant-baseline="central">Клиент ob sync проба</text></g></g></svg></figure></div>
+<div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 1473 973" width="1473" height="973" role="img" aria-label="流程图：Вы、Темы Работа Личное Файлы、Тема Напоминания 48、Темы Задачи 90 и 92、Бот aiogram、SQLite bridge.db、Распознавание stt、Claude Haiku API" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g><rect class="am-cluster" x="407.2" y="26" width="205.6" height="250" rx="4"/><text class="am-cluster-label" x="415.2" y="40">Telegram</text><rect class="am-cluster" x="407.2" y="296" width="840.1" height="272" rx="4"/><text class="am-cluster-label" x="415.2" y="310">KZ VPS в Docker</text><rect class="am-cluster" x="14" y="735.5" width="906.4" height="211.5" rx="4"/><text class="am-cluster-label" x="22" y="749.5">Mac по расписанию</text><rect class="am-cluster" x="1059.2" y="588" width="188.1" height="233" rx="4"/><text class="am-cluster-label" x="1067.2" y="602">Облачные сервисы</text></g><g><path class="am-edge" d="M148.6,147.8 L223.5,184.9 Q298.4,222 352.8,222 Q407.2,222 420.5,222 L433.8,222" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="244.4" y="213" width="108" height="18" rx="3"/><text x="298.4" y="222" text-anchor="middle" dominant-baseline="central">пост, файл, голос</text></g><path class="am-edge" d="M151.3,132.8 L224.8,137.6 Q298.4,142.5 352.8,142.5 Q407.2,142.5 418.7,142.5 L430.2,142.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="257.9" y="133.5" width="80.8" height="18" rx="3"/><text x="298.4" y="142.5" text-anchor="middle" dominant-baseline="central">напоминание</text></g><path class="am-edge" d="M151.3,118.2 L224.8,94.8 Q298.4,71.5 352.8,71.5 Q407.2,71.5 420.4,71.5 L433.5,71.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="251.1" y="62.5" width="94.4" height="18" rx="3"/><text x="298.4" y="71.5" text-anchor="middle" dominant-baseline="central">задача, кнопка</text></g><path class="am-edge" d="M586.1,222 L599.4,222 Q612.7,222 643,337.8 Q673.3,453.5 723,433.3 L772.7,413" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="636.7" y="444.5" width="73.3" height="18" rx="3"/><text x="673.3" y="453.5" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M589.7,142.5 L601.2,142.5 Q612.7,142.5 643,252.8 Q673.3,363 718.9,373.4 L764.5,383.8" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="636.7" y="354" width="73.3" height="18" rx="3"/><text x="673.3" y="363" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M586.3,71.5 L599.5,71.5 Q612.7,71.5 643,198.3 Q673.3,325 726.9,351.5 L780.4,378" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="636.7" y="316" width="73.3" height="18" rx="3"/><text x="673.3" y="325" text-anchor="middle" dominant-baseline="central">long polling</text></g><path class="am-edge" d="M834.4,413 L877.4,453.3 Q920.4,493.5 955.1,493.5 Q989.8,493.5 1024.5,493.5 Q1059.2,493.5 1073.1,493.5 L1087,493.5" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M866.9,405.3 L893.7,410.4 Q920.4,415.5 955.1,415.5 Q989.8,415.5 1024.5,415.5 Q1059.2,415.5 1070.7,415.5 L1082.2,415.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="955.8" y="406.5" width="68" height="18" rx="3"/><text x="989.8" y="415.5" text-anchor="middle" dominant-baseline="central">голосовые</text></g><path class="am-edge" d="M866.9,379.6 L893.7,371.3 Q920.4,363 955.1,363 Q989.8,363 1024.5,363 Q1059.2,363 1103.8,525 L1148.4,687" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="944.4" y="354" width="90.7" height="18" rx="3"/><text x="989.8" y="363" text-anchor="middle" dominant-baseline="central">разбор текста</text></g><path class="am-edge" d="M841.7,378 L881.1,351.5 Q920.4,325 955.1,325 Q989.8,325 1024.5,325 Q1059.2,325 1103.5,470.5 L1147.9,616" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="962.3" y="316" width="55.1" height="18" rx="3"/><text x="989.8" y="325" text-anchor="middle" dominant-baseline="central">событие</text></g><path class="am-edge" d="M1218.2,633.5 L1232.7,633.5 Q1247.3,633.5 1279.5,633.5 Q1311.7,633.5 1351.5,660.3 L1391.2,687" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="1271.3" y="624.5" width="80.8" height="18" rx="3"/><text x="1311.7" y="633.5" text-anchor="middle" dominant-baseline="central">уведомление</text></g><path class="am-edge" d="M167.7,835.4 L233,841.2 Q298.4,847 352.8,847 Q407.2,847 456.1,673.5 L505,500" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="231.5" y="838" width="133.7" height="18" rx="3"/><text x="298.4" y="847" text-anchor="middle" dominant-baseline="central">ssh -L, pull, ack, send</text></g><path class="am-edge" d="M581.4,482.5 L597.1,482.5 Q612.7,482.5 643,482.5 Q673.3,482.5 730.2,447.8 L787.1,413" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M167.7,824.2 L233,816.6 Q298.4,809 352.8,809 Q407.2,809 429.3,809 L451.5,809" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="234.8" y="800" width="127.1" height="18" rx="3"/><text x="298.4" y="809" text-anchor="middle" dominant-baseline="central">Inbox и пост заметок</text></g><path class="am-edge" d="M568.4,811.1 L590.6,811.9 Q612.7,812.8 643,812.8 Q673.3,812.8 718.3,818.8 L763.4,824.8" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="642.2" y="803.8" width="62.2" height="18" rx="3"/><text x="673.3" y="812.8" text-anchor="middle" dominant-baseline="central">claude -p</text></g><path class="am-edge" d="M763.4,847.4 L718.3,860.8 Q673.3,874.3 643,874.3 Q612.7,874.3 575.1,850.4 L537.5,826.5" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="656.5" y="865.3" width="33.7" height="18" rx="3"/><text x="673.3" y="874.3" text-anchor="middle" dominant-baseline="central">Wiki</text></g><path class="am-edge" d="M563.6,791.5 L588.2,783.5 Q612.7,775.5 643,775.5 Q673.3,775.5 744.5,775.5 Q815.7,775.5 868.1,775.5 Q920.4,775.5 955.1,775.5 Q989.8,775.5 1024.5,775.5 Q1059.2,775.5 1076.6,775.5 L1094,775.5" marker-end="url(#am1-arrow)"/><path class="am-edge" d="M1212.5,775.5 L1229.9,775.5 Q1247.3,775.5 1279.5,775.5 Q1311.7,775.5 1351.5,748.8 L1391.2,722" marker-end="url(#am1-arrow)"/><path class="am-edge am-edge--dashed" d="M189.5,901.5 L243.9,901.5 Q298.4,901.5 352.8,901.5 Q407.2,901.5 456.4,700.8 L505.6,500" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="213.5" y="892.5" width="169.6" height="18" rx="3"/><text x="298.4" y="901.5" text-anchor="middle" dominant-baseline="central">раз в час, бэкап раз в сутки</text></g><path class="am-edge am-edge--dashed" d="M897.4,522.5 L908.9,522.5 Q920.4,522.5 955.1,522.5 Q989.8,522.5 1024.5,522.5 Q1059.2,522.5 1102.9,640.3 L1146.7,758" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="944.4" y="513.5" width="90.7" height="18" rx="3"/><text x="989.8" y="522.5" text-anchor="middle" dominant-baseline="central">только чтение</text></g></g><g><g class="am-node am-node--round"><rect class="am-node-shape" x="75.3" y="112.8" width="76" height="35" rx="17.5"/><text x="113.3" y="130.3" text-anchor="middle" dominant-baseline="central">Вы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="433.8" y="196" width="152.3" height="52" rx="3"/><text x="509.9" y="213.5" text-anchor="middle" dominant-baseline="central">Темы Работа Личное</text><text x="509.9" y="230.5" text-anchor="middle" dominant-baseline="central">Файлы</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="430.2" y="125" width="159.6" height="35" rx="3"/><text x="509.9" y="142.5" text-anchor="middle" dominant-baseline="central">Тема Напоминания 48</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="433.5" y="54" width="152.8" height="35" rx="3"/><text x="509.9" y="71.5" text-anchor="middle" dominant-baseline="central">Темы Задачи 90 и 92</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="764.5" y="378" width="102.4" height="35" rx="3"/><text x="815.7" y="395.5" text-anchor="middle" dominant-baseline="central">Бот aiogram</text></g><g class="am-node am-node--db"><path class="am-node-shape" d="M1087,476 A66.3,7 0 0 1 1219.5,476 V511 A66.3,7 0 0 1 1087,511 Z"/><path class="am-node-shape" d="M1087,476 A66.3,7 0 0 0 1219.5,476"/><text x="1153.2" y="497.5" text-anchor="middle" dominant-baseline="central">SQLite bridge.db</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1082.2" y="398" width="142.1" height="35" rx="3"/><text x="1153.2" y="415.5" text-anchor="middle" dominant-baseline="central">Распознавание stt</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1085.9" y="687" width="134.6" height="35" rx="3"/><text x="1153.2" y="704.5" text-anchor="middle" dominant-baseline="central">Claude Haiku API</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1088.3" y="616" width="129.9" height="35" rx="3"/><text x="1153.2" y="633.5" text-anchor="middle" dominant-baseline="central">Google Calendar</text></g><g class="am-node am-node--round"><rect class="am-node-shape" x="1376.1" y="687" width="82.1" height="35" rx="17.5"/><text x="1417.2" y="704.5" text-anchor="middle" dominant-baseline="central">iPhone</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="58.8" y="813" width="108.9" height="35" rx="3"/><text x="113.3" y="830.5" text-anchor="middle" dominant-baseline="central">Синк sync.py</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="438.5" y="465" width="142.9" height="35" rx="3"/><text x="509.9" y="482.5" text-anchor="middle" dominant-baseline="central">API localhost 8088</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="451.5" y="791.5" width="116.9" height="35" rx="3"/><text x="509.9" y="809" text-anchor="middle" dominant-baseline="central">Волт Obsidian</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="763.4" y="814.3" width="104.7" height="35" rx="3"/><text x="815.7" y="831.8" text-anchor="middle" dominant-baseline="central">Claude Code</text></g><g class="am-node am-node--rect"><rect class="am-node-shape" x="1094" y="758" width="118.5" height="35" rx="3"/><text x="1153.2" y="775.5" text-anchor="middle" dominant-baseline="central">Obsidian Sync</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="37" y="884" width="152.5" height="35" rx="3"/><text x="113.3" y="901.5" text-anchor="middle" dominant-baseline="central">Контроль vps_guard</text></g><g class="am-node am-node--rect am-node--hi"><rect class="am-node-shape" x="734" y="505" width="163.5" height="35" rx="3"/><text x="815.7" y="522.5" text-anchor="middle" dominant-baseline="central">Клиент ob sync проба</text></g></g></svg></figure></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-B" style="grid-column: span 4">
 <header class="am-panel-head"><span class="am-panel-id">B</span><h2>2. Сценарии использования</h2><span class="am-panel-meta">что вы делаете → что происходит</span></header>
@@ -500,6 +500,34 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <td>VPS и Mac</td>
 <td>очередь, отчёт синка, сбои</td>
 </tr>
+<tr>
+<td>8</td>
+<td>Завести задачу</td>
+<td>сообщение в тему 90 или 92, текстом или голосом</td>
+<td>VPS сразу</td>
+<td>карточка с кнопками, срок и человек</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Закрыть или перенести задачу</td>
+<td>кнопка под карточкой</td>
+<td>VPS сразу</td>
+<td>статус или срок изменён, карточка та же</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Посмотреть список</td>
+<td><code>/list</code> в теме задач</td>
+<td>VPS сразу</td>
+<td>весь список этой темы</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Получить план на день</td>
+<td>сам, после 08:00</td>
+<td>VPS</td>
+<td>дайджест в теме, рабочий только по будням</td>
+</tr>
 </tbody></table></div>
 </div></div>
 </section>
@@ -520,7 +548,15 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 747 626" width="747" height="626" role="img" aria-label="时序图：Вы、Бот、Haiku、Календарь" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am5-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="622"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="266.6" y1="42" x2="266.6" y2="622"/><rect class="am-actor" x="224.6" y="8" width="84" height="34" rx="2"/><text x="266.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="571.4" y1="42" x2="571.4" y2="622"/><rect class="am-actor" x="529.4" y="8" width="84" height="34" rx="2"/><text x="571.4" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Haiku</text><line class="am-lifeline" x1="688.1" y1="42" x2="688.1" y2="622"/><rect class="am-actor" x="641.4" y="8" width="93.5" height="34" rx="2"/><text x="688.1" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Календарь</text><text x="160.3" y="70" text-anchor="middle">текст или голос в тему 48</text><path class="am-edge" d="M54,80 L264.6,80" marker-end="url(#am5-arrow)"/><text x="160.3" y="110" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M266.6,120 L56,120" marker-end="url(#am5-arrow)"/><text x="419" y="150" text-anchor="middle">текст и текущее время</text><path class="am-edge" d="M266.6,160 L569.4,160" marker-end="url(#am5-arrow)"/><text x="419" y="190" text-anchor="middle">дата, время, название</text><path class="am-edge am-edge--dashed" d="M571.4,200 L268.6,200" marker-end="url(#am5-arrow)"/><text x="306.6" y="228" dominant-baseline="central">проверка, прошлое и пустое не берём</text><path class="am-edge" d="M266.6,224 H296.6 V244 H268.6" marker-end="url(#am5-arrow)"/><text x="477.4" y="278" text-anchor="middle">событие с постоянным id</text><path class="am-edge" d="M266.6,288 L686.1,288" marker-end="url(#am5-arrow)"/><text x="477.4" y="318" text-anchor="middle">готово</text><path class="am-edge am-edge--dashed" d="M688.1,328 L268.6,328" marker-end="url(#am5-arrow)"/><text x="160.3" y="358" text-anchor="middle">дата и название, реакция 👌</text><path class="am-edge am-edge--dashed" d="M266.6,368 L56,368" marker-end="url(#am5-arrow)"/><line class="am-lifeline" x1="12" y1="402" x2="734.9" y2="402"/><rect class="am-actor" x="312.8" y="392" width="121.3" height="20" rx="2"/><text x="373.4" y="402" text-anchor="middle" dominant-baseline="central" font-size="12">если дата неясна</text><text x="160.3" y="432" text-anchor="middle">вопрос с 🤔</text><path class="am-edge am-edge--dashed" d="M266.6,442 L56,442" marker-end="url(#am5-arrow)"/><text x="160.3" y="472" text-anchor="middle">ответ, он дополняет исходное</text><path class="am-edge" d="M54,482 L264.6,482" marker-end="url(#am5-arrow)"/><line class="am-lifeline" x1="12" y1="516" x2="734.9" y2="516"/><rect class="am-actor" x="309.4" y="506" width="128" height="20" rx="2"/><text x="373.4" y="516" text-anchor="middle" dominant-baseline="central" font-size="12">правка и удаление</text><text x="160.3" y="546" text-anchor="middle">правка или /del</text><path class="am-edge" d="M54,556 L264.6,556" marker-end="url(#am5-arrow)"/><text x="477.4" y="586" text-anchor="middle">обновить или удалить</text><path class="am-edge" d="M266.6,596 L686.1,596" marker-end="url(#am5-arrow)"/></svg></figure></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-G" style="grid-column: span 2">
-<header class="am-panel-head"><span class="am-panel-id">G</span><h2>7. Где что хранится</h2><span class="am-panel-meta">источники данных</span></header>
+<header class="am-panel-head"><span class="am-panel-id">G</span><h2>7. Задача</h2><span class="am-panel-meta">сценарии 8–10</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 628 638" width="628" height="638" role="img" aria-label="时序图：Вы、Бот、База、Haiku" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am6-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="634"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="296.5" y1="42" x2="296.5" y2="634"/><rect class="am-actor" x="254.5" y="8" width="84" height="34" rx="2"/><text x="296.5" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="461.2" y1="42" x2="461.2" y2="634"/><rect class="am-actor" x="419.2" y="8" width="84" height="34" rx="2"/><text x="461.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><line class="am-lifeline" x1="573.2" y1="42" x2="573.2" y2="634"/><rect class="am-actor" x="531.2" y="8" width="84" height="34" rx="2"/><text x="573.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Haiku</text><text x="175.2" y="70" text-anchor="middle">текст или голос в тему 90 или 92</text><path class="am-edge" d="M54,80 L294.5,80" marker-end="url(#am6-arrow)"/><text x="378.9" y="110" text-anchor="middle">сохранить сразу</text><path class="am-edge" d="M296.5,120 L459.2,120" marker-end="url(#am6-arrow)"/><text x="175.2" y="150" text-anchor="middle">реакция ✍</text><path class="am-edge am-edge--dashed" d="M296.5,160 L56,160" marker-end="url(#am6-arrow)"/><text x="434.9" y="190" text-anchor="middle">текст и текущее время</text><path class="am-edge" d="M296.5,200 L571.2,200" marker-end="url(#am6-arrow)"/><text x="434.9" y="230" text-anchor="middle">суть, срок, человек, жду</text><path class="am-edge am-edge--dashed" d="M573.2,240 L298.5,240" marker-end="url(#am6-arrow)"/><text x="378.9" y="270" text-anchor="middle">проверенные поля</text><path class="am-edge" d="M296.5,280 L459.2,280" marker-end="url(#am6-arrow)"/><text x="175.2" y="310" text-anchor="middle">карточка с кнопками, реакция 👌</text><path class="am-edge am-edge--dashed" d="M296.5,320 L56,320" marker-end="url(#am6-arrow)"/><line class="am-lifeline" x1="12" y1="354" x2="615.2" y2="354"/><rect class="am-actor" x="236.9" y="344" width="153.4" height="20" rx="2"/><text x="313.6" y="354" text-anchor="middle" dominant-baseline="central" font-size="12">если Haiku недоступен</text><text x="175.2" y="384" text-anchor="middle">карточка с исходным текстом,</text><text x="175.2" y="400" text-anchor="middle">реакция 👀</text><path class="am-edge am-edge--dashed" d="M296.5,410 L56,410" marker-end="url(#am6-arrow)"/><rect class="am-note" x="276.5" y="434" width="316.7" height="28" rx="2"/><text x="434.9" y="448" text-anchor="middle" dominant-baseline="central" font-size="12">фоновый цикл повторит разбор</text><line class="am-lifeline" x1="12" y1="488" x2="615.2" y2="488"/><rect class="am-actor" x="283.5" y="478" width="60.3" height="20" rx="2"/><text x="313.6" y="488" text-anchor="middle" dominant-baseline="central" font-size="12">кнопка</text><text x="175.2" y="518" text-anchor="middle">Готово, Перенести, Жду или Убрать</text><path class="am-edge" d="M54,528 L294.5,528" marker-end="url(#am6-arrow)"/><text x="378.9" y="558" text-anchor="middle">новый статус или срок</text><path class="am-edge" d="M296.5,568 L459.2,568" marker-end="url(#am6-arrow)"/><text x="175.2" y="598" text-anchor="middle">та же карточка обновлена</text><path class="am-edge am-edge--dashed" d="M296.5,608 L56,608" marker-end="url(#am6-arrow)"/></svg></figure></div>
+</section>
+<section class="am-panel am-span-wide" id="panel-H" style="grid-column: span 2">
+<header class="am-panel-head"><span class="am-panel-id">H</span><h2>8. Утренний дайджест</h2><span class="am-panel-meta">сценарий 11</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 704 452" width="704" height="452" role="img" aria-label="时序图：Цикл、База、Telegram、Вы" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am7-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="96.4" y1="42" x2="96.4" y2="448"/><rect class="am-actor" x="54.4" y="8" width="84" height="34" rx="2"/><text x="96.4" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Цикл</text><line class="am-lifeline" x1="283" y1="42" x2="283" y2="448"/><rect class="am-actor" x="241" y="8" width="84" height="34" rx="2"/><text x="283" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><line class="am-lifeline" x1="395.7" y1="42" x2="395.7" y2="448"/><rect class="am-actor" x="353" y="8" width="85.5" height="34" rx="2"/><text x="395.7" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Telegram</text><line class="am-lifeline" x1="649.6" y1="42" x2="649.6" y2="448"/><rect class="am-actor" x="607.6" y="8" width="84" height="34" rx="2"/><text x="649.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><rect class="am-note" x="12" y="64" width="168.8" height="28" rx="2"/><text x="96.4" y="78" text-anchor="middle" dominant-baseline="central" font-size="12">проверка раз в 30 секунд</text><text x="189.7" y="114" text-anchor="middle">отметка за сегодня есть?</text><path class="am-edge" d="M96.4,124 L281,124" marker-end="url(#am7-arrow)"/><line class="am-lifeline" x1="12" y1="158" x2="691.6" y2="158"/><rect class="am-actor" x="268.7" y="148" width="166.2" height="20" rx="2"/><text x="351.8" y="158" text-anchor="middle" dominant-baseline="central" font-size="12">после 08:00, отметки нет</text><text x="189.7" y="188" text-anchor="middle">открытые задачи списка</text><path class="am-edge" d="M96.4,198 L281,198" marker-end="url(#am7-arrow)"/><text x="246.1" y="228" text-anchor="middle">дайджест в тему списка</text><path class="am-edge" d="M96.4,238 L393.7,238" marker-end="url(#am7-arrow)"/><text x="522.7" y="268" text-anchor="middle">просрочено, сегодня, жду, без срока</text><path class="am-edge am-edge--dashed" d="M395.7,278 L647.6,278" marker-end="url(#am7-arrow)"/><text x="189.7" y="308" text-anchor="middle">записать отметку</text><path class="am-edge" d="M96.4,318 L281,318" marker-end="url(#am7-arrow)"/><rect class="am-note" x="73.1" y="342" width="233.1" height="44" rx="2"/><text x="189.7" y="356" text-anchor="middle" dominant-baseline="central" font-size="12">сбой отправки, значит повтор через</text><text x="189.7" y="372" text-anchor="middle" dominant-baseline="central" font-size="12">30 секунд</text><rect class="am-note" x="375.7" y="402" width="293.9" height="28" rx="2"/><text x="522.7" y="416" text-anchor="middle" dominant-baseline="central" font-size="12">рабочий список по выходным молчит</text></svg></figure></div>
+</section>
+<section class="am-panel am-span-wide" id="panel-I" style="grid-column: span 2">
+<header class="am-panel-head"><span class="am-panel-id">I</span><h2>9. Где что хранится</h2><span class="am-panel-meta">источники данных</span></header>
 <div class="am-panel-body"><div class="am-md"><div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -531,7 +567,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </thead>
 <tbody><tr>
 <td>VPS, <code>bridge.db</code></td>
-<td>очередь inbox, таблица reminders</td>
+<td>таблицы <code>inbox</code>, <code>reminders</code>, <code>tasks</code>, <code>kv</code></td>
 <td>бот</td>
 </tr>
 <tr>
@@ -571,14 +607,14 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td>Google Calendar</td>
-<td>календарь «TG напоминания»</td>
+<td>календарь «Remind notes»</td>
 <td>бот</td>
 </tr>
 </tbody></table></div>
 </div></div>
 </section>
-<section class="am-panel am-span-wide" id="panel-H" style="grid-column: span 2">
-<header class="am-panel-head"><span class="am-panel-id">H</span><h2>8. Отказоустойчивость</h2><span class="am-panel-meta">что при сбое</span></header>
+<section class="am-panel am-span-wide" id="panel-J" style="grid-column: span 2">
+<header class="am-panel-head"><span class="am-panel-id">J</span><h2>10. Отказоустойчивость</h2><span class="am-panel-meta">что при сбое</span></header>
 <div class="am-panel-body"><div class="am-md"><div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -618,6 +654,26 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>нет</span></td>
 </tr>
 <tr>
+<td>Haiku недоступен для задачи</td>
+<td>задача сохранена под исходным текстом</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>нет</span></td>
+</tr>
+<tr>
+<td>Telegram не принял карточку</td>
+<td>задача в базе, видна в дайджесте</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>нет</span></td>
+</tr>
+<tr>
+<td>Бот упал во время разбора задачи</td>
+<td>фоновый цикл разберёт её после запуска</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>нет</span></td>
+</tr>
+<tr>
+<td>Бот упал во время расшифровки голоса в темах задач</td>
+<td>запись надо продиктовать заново</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>одна запись</span></td>
+</tr>
+<tr>
 <td>Google недоступен</td>
 <td>реакция 👀, повторы до 8 раз</td>
 <td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>нет</span></td>
@@ -635,18 +691,18 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tbody></table></div>
 </div></div>
 </section>
-<section class="am-panel am-span-wide" id="panel-I" style="grid-column: span 4">
-<header class="am-panel-head"><span class="am-panel-id">I</span><h2>9. Ограничения сервера</h2><span class="am-panel-meta">замеры 31.10.2026</span></header>
+<section class="am-panel am-span-wide" id="panel-K" style="grid-column: span 4">
+<header class="am-panel-head"><span class="am-panel-id">K</span><h2>11. Ограничения сервера</h2><span class="am-panel-meta">замеры 01.11.2026</span></header>
 <div class="am-panel-body"><div class="am-limits"><div class="am-lim">
-<div class="am-lim-head"><span>Память VPS занята<span class="am-lim-note">вместе с кэшем</span></span><span class="am-lim-val">709 / max 961 МБ</span></div>
-<div class="am-lim-track"><div class="am-lim-fill" style="width: 47.27%"></div><div class="am-lim-mark" style="left: 64.07%"></div></div>
+<div class="am-lim-head"><span>Память VPS занята<span class="am-lim-note">без кэша</span></span><span class="am-lim-val">591 / max 961 МБ</span></div>
+<div class="am-lim-track"><div class="am-lim-fill" style="width: 39.4%"></div><div class="am-lim-mark" style="left: 64.07%"></div></div>
 <div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 16.67%">250</span><span style="left: 33.33%">500</span><span style="left: 50%">750</span><span style="left: 66.67%">1000</span><span style="left: 83.33%">1250</span><span style="left: 100%">1500</span></div>
 </div><div class="am-lim">
 <div class="am-lim-head"><span>Пик stt при расшифровке<span class="am-lim-note">лимит контейнера</span></span><span class="am-lim-val">593 / max 700 МБ</span></div>
 <div class="am-lim-track"><div class="am-lim-fill" style="width: 59.3%"></div><div class="am-lim-mark" style="left: 70%"></div></div>
 <div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 20%">200</span><span style="left: 40%">400</span><span style="left: 60%">600</span><span style="left: 80%">800</span><span style="left: 100%">1000</span></div>
 </div><div class="am-lim">
-<div class="am-lim-head"><span>Диск VPS занят<span class="am-lim-note">78 процентов</span></span><span class="am-lim-val">11 / max 15 ГБ</span></div>
+<div class="am-lim-head"><span>Диск VPS занят<span class="am-lim-note">77 процентов</span></span><span class="am-lim-val">11 / max 15 ГБ</span></div>
 <div class="am-lim-track"><div class="am-lim-fill" style="width: 44%"></div><div class="am-lim-mark" style="left: 60%"></div></div>
 <div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 20%">5</span><span style="left: 40%">10</span><span style="left: 60%">15</span><span style="left: 80%">20</span><span style="left: 100%">25</span></div>
 </div><div class="am-lim">
@@ -658,35 +714,41 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <div class="am-lim-track"><div class="am-lim-fill" style="width: 60%"></div><div class="am-lim-mark" style="left: 60%"></div></div>
 <div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 20%">5</span><span style="left: 40%">10</span><span style="left: 60%">15</span><span style="left: 80%">20</span><span style="left: 100%">25</span></div>
 </div><div class="am-lim">
-<div class="am-lim-head"><span>Повторы напоминания<span class="am-lim-note">затем сообщение об ошибке</span></span><span class="am-lim-val">max 8 раз</span></div>
+<div class="am-lim-head"><span>Повторы разбора<span class="am-lim-note">затем ошибка, задача остаётся</span></span><span class="am-lim-val">max 8 раз</span></div>
 <div class="am-lim-track"><div class="am-lim-fill" style="width: 53.33%"></div><div class="am-lim-mark" style="left: 53.33%"></div></div>
 <div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 16.67%">2.5</span><span style="left: 33.33%">5</span><span style="left: 50%">7.5</span><span style="left: 66.67%">10</span><span style="left: 83.33%">12.5</span><span style="left: 100%">15</span></div>
+</div><div class="am-lim">
+<div class="am-lim-head"><span>Строк в дайджесте<span class="am-lim-note">длинный список режется</span></span><span class="am-lim-val">max 45 строк</span></div>
+<div class="am-lim-track"><div class="am-lim-fill" style="width: 56.25%"></div><div class="am-lim-mark" style="left: 56.25%"></div></div>
+<div class="am-lim-ticks" aria-hidden="true"><span style="left: 0%">0</span><span style="left: 25%">20</span><span style="left: 50%">40</span><span style="left: 75%">60</span><span style="left: 100%">80</span></div>
 </div></div></div>
 </section>
 </div>
 </div>
 </main>
-<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 00:02</footer>
+<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 16:12</footer>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 template: sheet
 theme: blueprint
 title: Vault Bridge — архитектура
-subtitle: Telegram-группа с темами, Obsidian-волт, голосовые и напоминания в Google Calendar
+subtitle: Telegram-группа с темами, Obsidian-волт, голосовые, напоминания и задачи
 cols: 4
-date: 31.10.2026
+date: 01.11.2026
 status: текущее состояние, перенос на VPS идёт
 ---
-Сервер на VPS всегда принимает сообщения и ничего не теряет. Mac раз в сутки переносит их в волт и собирает вики. Голос и напоминания обрабатываются на сервере сразу.
+Сервер на VPS всегда принимает сообщения и ничего не теряет. Mac раз в сутки переносит их в волт и собирает вики. Голос, напоминания и задачи обрабатываются на сервере сразу.
 
 ## 1. Компоненты и связи {span=4 meta=&quot;выделено: активные узлы; пунктир: контроль и проба&quot;}
 ```flow LR
 (Вы) -&gt; Темы Работа Личное Файлы: пост, файл, голос
 Вы -&gt; Тема Напоминания 48: напоминание
+Вы -&gt; Темы Задачи 90 и 92: задача, кнопка
 Темы Работа Личное Файлы -&gt; *Бот aiogram: long polling
 Тема Напоминания 48 -&gt; Бот aiogram: long polling
-Бот aiogram -&gt; [(SQLite inbox и reminders)]
+Темы Задачи 90 и 92 -&gt; Бот aiogram: long polling
+Бот aiogram -&gt; [(SQLite bridge.db)]
 Бот aiogram -&gt; Распознавание stt: голосовые
-Бот aiogram -&gt; Claude Haiku API: разбор даты
+Бот aiogram -&gt; Claude Haiku API: разбор текста
 Бот aiogram -&gt; Google Calendar: событие
 Google Calendar -&gt; (iPhone): уведомление
 *Синк sync.py -&gt; API localhost 8088: ssh -L, pull, ack, send
@@ -698,8 +760,8 @@ Claude Code -&gt; Волт Obsidian: Wiki
 Obsidian Sync -&gt; iPhone
 *Контроль vps_guard --&gt; API localhost 8088: раз в час, бэкап раз в сутки
 *Клиент ob sync проба --&gt; Obsidian Sync: только чтение
-group Telegram: Темы Работа Личное Файлы, Тема Напоминания 48
-group KZ VPS в Docker: Бот aiogram, SQLite inbox и reminders, Распознавание stt, API localhost 8088, Клиент ob sync проба
+group Telegram: Темы Работа Личное Файлы, Тема Напоминания 48, Темы Задачи 90 и 92
+group KZ VPS в Docker: Бот aiogram, SQLite bridge.db, Распознавание stt, API localhost 8088, Клиент ob sync проба
 group Mac по расписанию: Синк sync.py, Волт Obsidian, Claude Code, Контроль vps_guard
 group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidian Sync
 ```
@@ -714,6 +776,10 @@ group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidi
 | 5 | Исправить напоминание | правка сообщения | VPS сразу | то же событие обновлено |
 | 6 | Удалить запись или напоминание | `/del` ответом | VPS сразу | событие и сообщения удалены |
 | 7 | Узнать состояние | `/status`, тема Тех | VPS и Mac | очередь, отчёт синка, сбои |
+| 8 | Завести задачу | сообщение в тему 90 или 92, текстом или голосом | VPS сразу | карточка с кнопками, срок и человек |
+| 9 | Закрыть или перенести задачу | кнопка под карточкой | VPS сразу | статус или срок изменён, карточка та же |
+| 10 | Посмотреть список | `/list` в теме задач | VPS сразу | весь список этой темы |
+| 11 | Получить план на день | сам, после 08:00 | VPS | дайджест в теме, рабочий только по будням |
 
 ## 3. Запись в вики {span=2 meta=&quot;сценарий 1&quot;}
 ```sequence
@@ -778,10 +844,43 @@ Haiku --&gt; Бот: дата, время, название
 Бот -&gt; Календарь: обновить или удалить
 ```
 
-## 7. Где что хранится {span=2 meta=&quot;источники данных&quot;}
+## 7. Задача {span=2 meta=&quot;сценарии 8–10&quot;}
+```sequence
+participants: Вы, Бот, База, Haiku
+Вы -&gt; Бот: текст или голос в тему 90 или 92
+Бот -&gt; База: сохранить сразу
+Бот --&gt; Вы: реакция ✍
+Бот -&gt; Haiku: текст и текущее время
+Haiku --&gt; Бот: суть, срок, человек, жду
+Бот -&gt; База: проверенные поля
+Бот --&gt; Вы: карточка с кнопками, реакция 👌
+== если Haiku недоступен ==
+Бот --&gt; Вы: карточка с исходным текстом, реакция 👀
+note Бот, Haiku: фоновый цикл повторит разбор
+== кнопка ==
+Вы -&gt; Бот: Готово, Перенести, Жду или Убрать
+Бот -&gt; База: новый статус или срок
+Бот --&gt; Вы: та же карточка обновлена
+```
+
+## 8. Утренний дайджест {span=2 meta=&quot;сценарий 11&quot;}
+```sequence
+participants: Цикл, База, Telegram, Вы
+note Цикл: проверка раз в 30 секунд
+Цикл -&gt; База: отметка за сегодня есть?
+== после 08:00, отметки нет ==
+Цикл -&gt; База: открытые задачи списка
+Цикл -&gt; Telegram: дайджест в тему списка
+Telegram --&gt; Вы: просрочено, сегодня, жду, без срока
+Цикл -&gt; База: записать отметку
+note Цикл, База: сбой отправки, значит повтор через 30 секунд
+note Telegram, Вы: рабочий список по выходным молчит
+```
+
+## 9. Где что хранится {span=2 meta=&quot;источники данных&quot;}
 | Место | Что лежит | Кто пишет |
 |---|---|---|
-| VPS, `bridge.db` | очередь inbox, таблица reminders | бот |
+| VPS, `bridge.db` | таблицы `inbox`, `reminders`, `tasks`, `kv` | бот |
 | VPS, `files/` | вложения до 20 МБ | бот |
 | VPS, `secrets/` и `.env` | ключ Google, токены | вы вручную |
 | Mac, `~/.vault-bridge` | sha256 заметок, msg_id, снимки Wiki (14 шт.) | синк |
@@ -789,9 +888,9 @@ Haiku --&gt; Бот: дата, время, название
 | Волт, `TWH/Work`, `Pers`, `Files` | ваши заметки | вы |
 | Волт, `TWH/Inbox` | сырые посты из Telegram | синк |
 | Волт, `TWH/Wiki` | собранная вики | Claude Code |
-| Google Calendar | календарь «TG напоминания» | бот |
+| Google Calendar | календарь «Remind notes» | бот |
 
-## 8. Отказоустойчивость {span=2 meta=&quot;что при сбое&quot;}
+## 10. Отказоустойчивость {span=2 meta=&quot;что при сбое&quot;}
 | Сбой | Что происходит | Потери |
 |---|---|---|
 | Mac выключен неделю | записи ждут в SQLite | ok нет |
@@ -800,18 +899,23 @@ Haiku --&gt; Бот: дата, время, название
 | Правка во время синка | версия выше подтверждённой, запись остаётся в очереди | ok нет |
 | stt недоступен | повторы раз в минуту, до трёх раз | warn текст позже |
 | Haiku недоступен | реакция 👀, повторы до 8 раз | ok нет |
+| Haiku недоступен для задачи | задача сохранена под исходным текстом | ok нет |
+| Telegram не принял карточку | задача в базе, видна в дайджесте | ok нет |
+| Бот упал во время разбора задачи | фоновый цикл разберёт её после запуска | ok нет |
+| Бот упал во время расшифровки голоса в темах задач | запись надо продиктовать заново | warn одна запись |
 | Google недоступен | реакция 👀, повторы до 8 раз | ok нет |
 | Нет прав на календарь | сразу сообщение об ошибке | warn нужна ваша правка |
 | stt не хватило памяти | убит только его контейнер | ok нет |
 
-## 9. Ограничения сервера {span=2 meta=&quot;замеры 31.10.2026&quot;}
+## 11. Ограничения сервера {span=4 meta=&quot;замеры 01.11.2026&quot;}
 ```limits
-Память VPS занята | 709 / 961 | МБ | вместе с кэшем
+Память VPS занята | 591 / 961 | МБ | без кэша
 Пик stt при расшифровке | 593 / 700 | МБ | лимит контейнера
-Диск VPS занят | 11 / 15 | ГБ | 78 процентов
+Диск VPS занят | 11 / 15 | ГБ | 77 процентов
 Файл из Telegram | max 20 | МБ | лимит Bot API
 Запись для расшифровки | max 15 | минут | длиннее пропускается
-Повторы напоминания | max 8 | раз | затем сообщение об ошибке
+Повторы разбора | max 8 | раз | затем ошибка, задача остаётся
+Строк в дайджесте | max 45 | строк | длинный список режется
 ```
 </textarea>
 <script>

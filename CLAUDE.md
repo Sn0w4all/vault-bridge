@@ -1,7 +1,7 @@
 # vault-bridge
 
-Telegram-группа с темами ↔ волт Obsidian, вики на `claude -p`, голос через GigaAM, напоминания в Google Calendar.
-Подробности: `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/migration-plan.md`.
+Telegram-группа с темами ↔ волт Obsidian, вики на `claude -p`, голос через GigaAM, напоминания в Google Calendar, трекер задач.
+Подробности: `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/migration-plan.md`, `docs/testing.md`.
 
 Выделен из `Sn0w4all/fde-start` (`project_3/`) 2026-11-01. Каталог всех проектов: `Sn0w4all/projects-hub`.
 
@@ -36,6 +36,12 @@ ssh root@5.39.253.253 'cd /opt/vault-bridge && bash ops/deploy.sh'
 cd vps && uv run --extra dev pytest -q
 cd mac && uv run --extra dev pytest -q
 ```
+
+Всегда: документация, схемы и тесты входят в изменение. Новый этап получает сквозные сценарии в `vps/tests/test_e2e.py`, старые кейсы пересматриваются. Подробности и чек-лист: `docs/testing.md`.
+
+## Схемы
+
+`docs/*.html` собраны из текста внутри самой страницы (`<textarea id="am-source">`). Чтобы обновить схему: достать этот текст, поправить и пересобрать командой `am render <файл> -o docs/<имя>.html --no-open` из скилла `answer-me-with-html`. В именах узлов `flow` нельзя писать запятые.
 
 ## Секреты
 

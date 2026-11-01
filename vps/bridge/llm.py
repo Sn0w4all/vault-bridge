@@ -1,4 +1,4 @@
-"""Reminder text → structured fields, via one forced tool call to Claude Haiku.
+"""Reminder and task text → structured fields, via one forced tool call to Claude Haiku.
 
 `dateparser` failed 3 of 5 real dictated phrases (lost the time, took "полтора часа" for a
 duration from now, ignored "вечером"), so the model does the reading and plain code
@@ -58,6 +58,40 @@ TOOL: dict[str, Any] = {
     },
 }
 
+TASK_SYSTEM = """Ты разбираешь короткие задачи на русском и вызываешь save_task.
+Текст может быть расшифровкой голоса: в нём бывают ошибки распознавания, числа словами и
+слова-паразиты. Исправляй очевидные ошибки по смыслу, но смысл задачи не меняй и ничего не
+добавляй от себя.
+
+Правила:
+- title: что нужно сделать, с глагола, если это возможно («Отправить план по бюджету»), с
+  заглавной буквы, до 100 символов. Срок и слова «задача», «надо», «нужно», «добавь» в title
+  не включай. Если waiting = true, title — то, чего ждём («Презентация от Жени»).
+- due: срок, местная дата YYYY-MM-DD, только если он назван. «До пятницы» и «в пятницу» —
+  ближайшая будущая пятница (если сегодня пятница, то сегодня). «Срочно» и «сегодня» — сегодня.
+  «На следующей неделе» без дня — понедельник следующей недели. Дата без года — ближайшая
+  будущая. Срока нет — null. Никогда не выдумывай срок.
+- person: человек, с которым связана задача, в именительном падеже («Женя», «Ашарен»). Если
+  его нет — null.
+- waiting: true, только если владелец ждёт чего-то от другого человека («жду от Жени
+  презентацию», «Миша должен прислать договор»). «Спросить у Ашарена» и «написать Мише» —
+  задачи самого владельца, там false."""
+
+TASK_TOOL: dict[str, Any] = {
+    "name": "save_task",
+    "description": "Сохранить разобранную задачу.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "due": {"type": ["string", "null"], "description": "YYYY-MM-DD, местная дата"},
+            "person": {"type": ["string", "null"]},
+            "waiting": {"type": "boolean"},
+        },
+        "required": ["title", "due", "person", "waiting"],
+    },
+}
+
 
 class LlmError(Exception):
     """`permanent` = retrying will not help (bad key, bad request)."""
@@ -72,7 +106,16 @@ def now_local() -> dt.datetime:
 
 
 async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str, Any]:
-    now = now or now_local()
+    return await _forced_tool(SYSTEM, TOOL, text, now or now_local())
+
+
+async def parse_task(text: str, now: dt.datetime | None = None) -> dict[str, Any]:
+    return await _forced_tool(TASK_SYSTEM, TASK_TOOL, text, now or now_local())
+
+
+async def _forced_tool(
+    system: str, tool: dict[str, Any], text: str, now: dt.datetime
+) -> dict[str, Any]:
     context = (
         f"Сейчас: {now:%Y-%m-%d}, {WEEKDAYS[now.weekday()]}, {now:%H:%M} ({settings.tz}).\n"
         f"Текст: {text}"
@@ -81,9 +124,9 @@ async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str,
         "model": settings.llm_model,
         # Haiku 5.5 thinks by default, and thinking counts towards this limit.
         "max_tokens": 1024,
-        "system": SYSTEM,
-        "tools": [TOOL],
-        "tool_choice": {"type": "tool", "name": TOOL["name"]},
+        "system": system,
+        "tools": [tool],
+        "tool_choice": {"type": "tool", "name": tool["name"]},
         "messages": [{"role": "user", "content": context}],
     }
     headers = {
@@ -108,6 +151,6 @@ async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str,
     if data.get("stop_reason") == "max_tokens":
         raise LlmError("anthropic response cut off by max_tokens")
     for block in data.get("content", []):
-        if block.get("type") == "tool_use" and block.get("name") == TOOL["name"]:
+        if block.get("type") == "tool_use" and block.get("name") == tool["name"]:
             return dict(block["input"])
     raise LlmError("anthropic returned no tool call")

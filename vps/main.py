@@ -14,10 +14,14 @@ from bridge.cleanup import cleanup_loop
 from bridge.handlers import retry_files_once, router
 from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
+from bridge.tasks import tasks_loop
 from bridge.vault import vault_loop
 from config import settings
 
 log = structlog.get_logger(__name__)
+
+# Telegram sends only these, so a new handler type must be added here too.
+ALLOWED_UPDATES = ["message", "edited_message", "callback_query"]
 
 
 async def _file_retry_loop(bot: Bot) -> None:
@@ -43,6 +47,7 @@ async def main() -> None:
     retry_task = asyncio.create_task(_file_retry_loop(bot))
     stt_task = asyncio.create_task(stt_loop(bot))
     reminders_task = asyncio.create_task(reminders_loop(bot))
+    tasks_task = asyncio.create_task(tasks_loop(bot))
     vault_task = asyncio.create_task(vault_loop(bot))
     cleanup_task = asyncio.create_task(cleanup_loop())
 
@@ -51,8 +56,9 @@ async def main() -> None:
 
     log.info(
         "starting", group=settings.group_id, topics=settings.topics,
-        reminders=settings.topic_reminders, stt=bool(settings.stt_url),
-        calendar=settings.reminders_ready, vault=bool(settings.vault_dir),
+        reminders=settings.topic_reminders, tasks=settings.task_topics,
+        stt=bool(settings.stt_url), calendar=settings.reminders_ready,
+        vault=bool(settings.vault_dir),
     )
     try:
         # Never drop pending updates: messages sent while we were down must be stored.
@@ -60,12 +66,13 @@ async def main() -> None:
         await dp.start_polling(
             bot,
             handle_as_tasks=False,
-            allowed_updates=["message", "edited_message"],
+            allowed_updates=ALLOWED_UPDATES,
         )
     finally:
         retry_task.cancel()
         stt_task.cancel()
         reminders_task.cancel()
+        tasks_task.cancel()
         vault_task.cancel()
         cleanup_task.cancel()
         await runner.cleanup()

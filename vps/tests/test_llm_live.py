@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from bridge import llm, reminders
+from bridge import llm, reminders, tasks
 from config import settings
 
 KEY = os.environ.get("LIVE_ANTHROPIC_API_KEY", "")
@@ -65,3 +65,35 @@ async def test_asks_instead_of_guessing(text):
 async def test_fixes_a_speech_recognition_mistake():
     p = reminders.parse_result(await llm.parse_reminder("шестого ноября в девять сорок шенамонтаж", SAT), SAT)
     assert p.title == "Шиномонтаж"
+
+
+@pytest.mark.parametrize("now,text,due", [
+    (SAT, "купить молоко", None),
+    (SAT, "разобраться с налоговым вычетом", None),
+    (SAT, "до пятницы отправить план по бюджету", "2026-11-06"),
+    (SAT, "срочно перезвонить в банк", "2026-10-31"),
+    (SAT, "к пятнадцатому ноября подготовить отчёт", "2026-11-15"),
+    (SAT, "на следующей неделе записаться к стоматологу", "2026-11-02"),
+    (MON, "сегодня согласовать презентацию", "2026-11-02"),
+])
+async def test_task_due_dates(now, text, due):
+    p = tasks.parse_result(await llm.parse_task(text, now), text, now.date())
+    assert p.due == due, (text, p)
+    assert p.title and p.waiting is False, (text, p)
+
+
+@pytest.mark.parametrize("text,person,waiting", [
+    ("в пятницу спросить у ашарена как он сокращает срок", "Ашарен", False),
+    ("написать мише про отпуск", "Миша", False),
+    ("жду от жени презентацию", "Женя", True),
+    ("оля должна прислать договор до среды", "Оля", True),
+])
+async def test_task_people(text, person, waiting):
+    p = tasks.parse_result(await llm.parse_task(text, SAT), text, SAT.date())
+    assert p.person == person, (text, p)
+    assert p.waiting is waiting, (text, p)
+
+
+async def test_task_title_drops_the_filler():
+    p = tasks.parse_result(await llm.parse_task("надо бы добавь задачу отправить счёт", SAT), "x", SAT.date())
+    assert "задач" not in p.title.lower() and "надо" not in p.title.lower(), p

@@ -3,7 +3,7 @@
 Telegram-группа с темами ↔ волт Obsidian, вики на `claude -p`, голос через GigaAM, напоминания в Google Calendar, трекер задач.
 Подробности: `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/migration-plan.md`, `docs/testing.md`.
 
-Выделен из `Sn0w4all/fde-start` (`project_3/`) 2026-11-01. Каталог всех проектов: `Sn0w4all/projects-hub`.
+Выделен из `Sn0w4all/fde-course` (`project_3/`) 2026-11-01. Каталог всех проектов: `Sn0w4all/projects-hub`.
 
 ## Где что работает
 
@@ -36,6 +36,8 @@ ssh root@5.39.253.253 'cd /opt/vault-bridge && bash ops/deploy.sh'
 cd vps && uv run --extra dev pytest -q
 cd mac && uv run --extra dev pytest -q
 ```
+
+GitHub Actions гоняет оба набора на каждый push: `.github/workflows/tests.yml`.
 
 Всегда: документация, схемы и тесты входят в изменение. Новый этап получает сквозные сценарии в `vps/tests/test_e2e.py`, старые кейсы пересматриваются. Подробности и чек-лист: `docs/testing.md`.
 

@@ -64,7 +64,7 @@ Mac, раз в сутки:  PULL → PUSH → COMPILE (claude -p) → отчёт
 
 ### 3. VPS (KZ)
 ```bash
-rsync -av --exclude .env --exclude .venv --exclude data project_3/vps/ root@<VPS>:/opt/vault-bridge/
+rsync -av --exclude .env --exclude .venv --exclude data vps/ root@<VPS>:/opt/vault-bridge/
 ssh root@<VPS>
 cd /opt/vault-bridge && cp env.example .env && nano .env   # TELEGRAM_BOT_TOKEN, OWNER_ID, API_TOKEN
 bash ops/deploy.sh
@@ -75,7 +75,7 @@ bash ops/deploy.sh
 
 ### 4. Mac
 ```bash
-cd project_3/mac
+cd mac
 cp config.toml.example config.toml      # путь к волту, API_TOKEN, папки разделов
 uv run python sync.py --baseline        # отметить существующие заметки как уже отправленные
 uv run python sync.py --once            # первый полный прогон

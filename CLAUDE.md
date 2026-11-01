@@ -1,0 +1,51 @@
+# vault-bridge
+
+Telegram-группа с темами ↔ волт Obsidian, вики на `claude -p`, голос через GigaAM, напоминания в Google Calendar.
+Подробности: `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/migration-plan.md`.
+
+Выделен из `Sn0w4all/fde-start` (`project_3/`) 2026-11-01. Каталог всех проектов: `Sn0w4all/projects-hub`.
+
+## Где что работает
+
+| Часть | Код | Где запущено |
+|---|---|---|
+| Бот, API, STT, vault-sync | `vps/` | KZ VPS `root@5.39.253.253`, `/opt/vault-bridge`, compose-проект `vault-bridge` |
+| Синк, вики, guard | `mac/` | Этот Mac, launchd `com.vault-bridge.sync` и `com.vault-bridge.guard` |
+
+launchd запускает код прямо из `~/dev/vault-bridge/mac`. Папку нельзя двигать без правки `~/Library/LaunchAgents/com.vault-bridge.*.plist`.
+
+## Деплой VPS
+
+Запускать из корня репозитория:
+
+```bash
+rsync -a --exclude .env --exclude '.env.*' --exclude .venv --exclude data --exclude secrets vps/ root@5.39.253.253:/opt/vault-bridge/
+ssh root@5.39.253.253 'cd /opt/vault-bridge && bash ops/deploy.sh'
+```
+
+Откат: `ops/rollback.sh` на сервере. Образы `stt` и `vault-sync` он не откатывает.
+
+## Правки Mac
+
+Правка в `mac/` начинает работать со следующего запуска launchd, деплой не нужен.
+Проверять фоновые задачи через launchd, а не из сессии: у сессии есть `HTTPS_PROXY`, у launchd нет.
+
+## Тесты
+
+```bash
+cd vps && uv run --extra dev pytest -q
+cd mac && uv run --extra dev pytest -q
+```
+
+## Секреты
+
+В Git не лежат. После свежего клона взять из бэкапа или с сервера:
+
+- `vps/.env`: копия на сервере, вручную, rsync её не трогает.
+- `mac/config.toml`: `chmod 600`.
+- `/opt/vault-bridge/secrets/google-sa.json`: только на сервере.
+
+## Ограничения
+
+- KZ: 1 vCPU, 961 MB RAM, общий сервер с VPN и другими сервисами. Новые сервисы проверять через `docker stats`.
+- Состояние на Mac: `~/.vault-bridge/`, оно не зависит от расположения репозитория.

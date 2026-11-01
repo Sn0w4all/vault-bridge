@@ -109,13 +109,13 @@
 ## Эксплуатация
 
 ```bash
-rsync -a --exclude .env --exclude '.env.*' --exclude .venv --exclude data --exclude secrets project_3/vps/ root@<VPS>:/opt/vault-bridge/
+rsync -a --exclude .env --exclude '.env.*' --exclude .venv --exclude data --exclude secrets vps/ root@<VPS>:/opt/vault-bridge/
 ssh root@<VPS> 'cd /opt/vault-bridge && bash ops/deploy.sh'
 ```
 
 - **Откат:** `ops/rollback.sh` возвращает прежний образ бота. Образы `stt` и `vault-sync` он не трогает.
 - **Логи:** `docker logs vault-bridge-bridge-1`, на Mac `~/.vault-bridge/sync.log`, `/tmp/vault-bridge-guard.log`.
-- **Бэкап вручную:** `cd project_3/mac && uv run python vps_guard.py --force-backup`.
+- **Бэкап вручную:** `cd mac && uv run python vps_guard.py --force-backup`.
 - **Тесты:** `uv run --extra dev pytest -q` в `vps/` и `mac/`. Живой прогон модели описан в README.
 
 **Восстановление на новом сервере.** Целиком эта процедура не репетировалась, проверено только содержимое архива.

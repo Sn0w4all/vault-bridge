@@ -3,7 +3,7 @@
 <!--
   Hourly tick + at login; sync.py --if-due turns it into "once a day, first time
   the Mac is awake after run_after_hour". Install: see README.
-  __DIR__ is replaced by the absolute path of project_3/mac at install time.
+  __DIR__ is replaced by the absolute path of mac at install time.
 -->
 <plist version="1.0">
 <dict>

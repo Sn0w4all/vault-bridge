@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Hourly check of the VPS + daily copy of its data (mac/vps_guard.py). Install: see README.
-  __DIR__ is replaced by the absolute path of project_3/mac at install time.
+  __DIR__ is replaced by the absolute path of mac at install time.
 -->
 <plist version="1.0">
 <dict>

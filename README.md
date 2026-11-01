@@ -104,7 +104,7 @@ launchd запускает синк каждый час и при входе в 
 ```
 С другого сервера:
 ```bash
-curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id=$GROUP_ID -d message_thread_id=$TOPIC_TECH --data-urlencode text="BY VPS: 3x-ui restarted"
+curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id=$GROUP_ID -d message_thread_id=$TOPIC_TECH --data-urlencode text="KZ VPS: 3x-ui restarted"
 ```
 
 ### 7. Контроль живости и бэкап

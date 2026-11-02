@@ -18,7 +18,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
-from bridge import db, reminders, stt, tasks, tg
+from bridge import db, publish, reminders, stt, tasks, tg
 from bridge.md_render import Entity, entities_to_md, forward_line
 from config import VAULT_BLOCKS, settings
 
@@ -171,6 +171,22 @@ async def cmd_status(message: Message) -> None:
         return
     s = await db.stats()
     await message.reply(f"В очереди: {s['pending']} · всего сообщений: {s['total']}")
+
+
+@router.message(Command("publish"))
+async def cmd_publish(message: Message, bot: Bot) -> None:
+    """Send changed notes now; `/publish force` passes the limit after a check of the vault."""
+    if not message.from_user or message.from_user.id != settings.owner_id:
+        return
+    if not settings.publish_notes:
+        await message.reply("Отправка заметок с сервера выключена.")
+        return
+    try:
+        stats = await publish.publish_once(bot, force="force" in (message.text or ""))
+    except publish.TooManyChanges as exc:
+        await message.reply(str(exc))
+        return
+    await message.reply(f"Заметки: {stats.sent} новых, {stats.edited} правок.")
 
 
 @router.message(Command("list"))

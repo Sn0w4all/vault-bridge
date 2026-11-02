@@ -50,7 +50,8 @@ def report(
     lines = [f"🔄 Синк волта {dt.datetime.now():%d.%m %H:%M}"]
     by_block = ", ".join(f"{titles.get(k, k)} {n}" for k, n in p.per_block.items())
     lines.append(f"📥 из TG в волт: {p.notes}" + (f" ({by_block})" if by_block else ""))
-    lines.append(f"📤 из волта в TG: {s.sent} новых, {s.edited} правок")
+    if cfg.push_enabled:
+        lines.append(f"📤 из волта в TG: {s.sent} новых, {s.edited} правок")
     for key, r in c.blocks.items():
         mark = "✅" if not r.error else "⚠️"
         tail = f", осталось {r.remaining}: {r.error}" if r.error else ""
@@ -105,7 +106,8 @@ def run(args: argparse.Namespace) -> int:
             client = BridgeClient(url, cfg.api_token)
             client.health()
             p = pull(client, cfg)
-            s = push(client, state, cfg, force=args.force_push) if not args.no_push else PushStats()
+            pushing = cfg.push_enabled and not args.no_push
+            s = push(client, state, cfg, force=args.force_push) if pushing else PushStats()
             c = compile_all(cfg, HOME / "backups", state) if not args.no_compile else CompileStats()
             t = _tags(cfg, state) if not args.no_compile else TagStats()
             text = report(cfg, p, s, c, t)

@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     # Obsidian Sync Standard refuses bigger files: they would stay on this server.
     vault_max_file_mb: int = 5
     vault_scan_interval_sec: int = 5
+    # Own notes under these folders go to their topics once a day (stage 3 of the migration).
+    # Off until the record of what Telegram already has was moved here from the Mac.
+    publish_notes: bool = False
+    publish_hour: int = 7
+    max_publish_per_run: int = 30
+    vault_notes: str = "TWH"
     # `ob` runs as the image's `node` user; -1 leaves ownership alone.
     vault_uid: int = 1000
 

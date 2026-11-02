@@ -12,6 +12,7 @@ from bridge import db
 from bridge.api import build_app
 from bridge.cleanup import cleanup_loop
 from bridge.handlers import retry_files_once, router
+from bridge.publish import publish_loop
 from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
 from bridge.tasks import tasks_loop
@@ -48,6 +49,7 @@ async def main() -> None:
     stt_task = asyncio.create_task(stt_loop(bot))
     reminders_task = asyncio.create_task(reminders_loop(bot))
     tasks_task = asyncio.create_task(tasks_loop(bot))
+    publish_task = asyncio.create_task(publish_loop(bot))
     vault_task = asyncio.create_task(vault_loop(bot))
     cleanup_task = asyncio.create_task(cleanup_loop())
 
@@ -58,7 +60,7 @@ async def main() -> None:
         "starting", group=settings.group_id, topics=settings.topics,
         reminders=settings.topic_reminders, tasks=settings.task_topics,
         stt=bool(settings.stt_url), calendar=settings.reminders_ready,
-        vault=bool(settings.vault_dir),
+        vault=bool(settings.vault_dir), publish=settings.publish_notes,
     )
     try:
         # Never drop pending updates: messages sent while we were down must be stored.
@@ -73,6 +75,7 @@ async def main() -> None:
         stt_task.cancel()
         reminders_task.cancel()
         tasks_task.cancel()
+        publish_task.cancel()
         vault_task.cancel()
         cleanup_task.cancel()
         await runner.cleanup()

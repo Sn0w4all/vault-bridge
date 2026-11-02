@@ -9,6 +9,8 @@ All routes require ``Authorization: Bearer <API_TOKEN>``.
   POST /edit   {"msg_id", "html"} → {"ok": true} | 404 if gone from Telegram
   POST /delete {"msg_id"}       → {"ok": true}
   POST /notify {"text"}         → {"msg_id"}   (tech topic, plain text)
+  GET  /published               → {"notes": {path: {block, hash, msg_ids}}}
+  POST /published {"notes": …}  → {"saved": n} (moves the record of sent notes)
 """
 from __future__ import annotations
 
@@ -125,6 +127,17 @@ async def notify(request: web.Request) -> web.Response:
     return web.json_response({"msg_id": msg.message_id})
 
 
+async def published_get(_: web.Request) -> web.Response:
+    return web.json_response({"notes": await db.published_all()})
+
+
+async def published_post(request: web.Request) -> web.Response:
+    notes = (await request.json())["notes"]
+    for path, n in notes.items():
+        await db.published_save(path, n["block"], n["hash"], [int(i) for i in n["msg_ids"]])
+    return web.json_response({"saved": len(notes)})
+
+
 def build_app(bot: Bot) -> web.Application:
     app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app[_BOT] = bot
@@ -138,6 +151,8 @@ def build_app(bot: Bot) -> web.Application:
             web.post("/edit", edit),
             web.post("/delete", delete),
             web.post("/notify", notify),
+            web.get("/published", published_get),
+            web.post("/published", published_post),
         ]
     )
     return app

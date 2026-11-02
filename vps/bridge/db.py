@@ -103,6 +103,16 @@ async def init_db() -> None:
             """
         )
         await db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS published (
+                path    TEXT PRIMARY KEY,
+                block   TEXT NOT NULL,
+                hash    TEXT,
+                msg_ids TEXT NOT NULL DEFAULT '[]'
+            )
+            """
+        )
         await db.commit()
 
 
@@ -436,6 +446,27 @@ async def tasks_unparsed() -> list[dict[str, Any]]:
             "SELECT * FROM tasks WHERE parse_state IN ('new', 'retry') ORDER BY created_at, id"
         ) as cur:
             return [_task(r) for r in await cur.fetchall()]
+
+
+# --- published notes: what Telegram already has. hash is NULL mid multi-part send. -------
+async def published_all() -> dict[str, dict[str, Any]]:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute("SELECT path, block, hash, msg_ids FROM published") as cur:
+            rows = await cur.fetchall()
+    return {r[0]: {"block": r[1], "hash": r[2], "msg_ids": json.loads(r[3])} for r in rows}
+
+
+async def published_save(path: str, block: str, hash_: str | None, msg_ids: list[int]) -> None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            """
+            INSERT INTO published (path, block, hash, msg_ids) VALUES (?, ?, ?, ?)
+            ON CONFLICT (path) DO UPDATE SET
+                block = excluded.block, hash = excluded.hash, msg_ids = excluded.msg_ids
+            """,
+            (path, block, hash_, json.dumps(msg_ids)),
+        )
+        await db.commit()
 
 
 async def kv_get(key: str) -> str | None:

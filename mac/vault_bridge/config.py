@@ -25,6 +25,8 @@ class Config:
     api_url: str | None = None
     run_after_hour: int = 7
     max_push_per_run: int = 30
+    # False once the bot sends the notes itself (PUBLISH_NOTES on the server).
+    push_enabled: bool = True
     claude_bin: str = "claude"
     claude_model: str | None = None
     claude_oauth_token: str | None = None

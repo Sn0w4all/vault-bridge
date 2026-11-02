@@ -16,6 +16,8 @@ run_after_hour = 7
 
 # Safety valve against mass re-sends (e.g. a plugin reformatting every note).
 max_push_per_run = 30
+# Set to false once the bot sends the notes itself (see docs/migration-plan.md, stage 3).
+# push_enabled = false
 
 # Wiki compilation via Claude Code (subscription, no API key).
 claude_bin = "/opt/homebrew/bin/claude"

@@ -13,8 +13,8 @@ jobs:
       run:
         working-directory: ${{ matrix.part }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
         with:
           python-version: "3.12"
       - run: uv run --extra dev pytest -q

@@ -8,6 +8,7 @@ import pytest
 import vps_guard as g
 
 TODAY = dt.date(2026, 11, 1)
+REAL_RESTART = g.restart_obsidian
 OK = {"bridge": "true", "stt": "true", "api": "200", "disk_free_mb": "3000"}
 
 
@@ -22,6 +23,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(g, "alert", alerts.append)
     monkeypatch.setattr(g, "log", lambda text: None)
     monkeypatch.setattr(g, "obsidian_problem", lambda: None)
+    monkeypatch.setattr(g, "restart_obsidian", lambda: False)
     return alerts
 
 
@@ -149,6 +151,78 @@ def test_obsidian_problem_alerts_without_blocking_the_backup(home, monkeypatch):
     assert g.load_state()["last_backup"] == TODAY.isoformat()
     g.run(TODAY)
     assert "Obsidian без прокси" in home[0]
+
+
+def test_restarted_obsidian_is_reported_once_and_is_not_a_problem(home, monkeypatch):
+    fake_ssh(monkeypatch, archive("./bridge.db", "./env", "./google-sa.json"))
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    monkeypatch.setattr(g, "obsidian_problem", lambda: "Obsidian без прокси")
+    monkeypatch.setattr(g, "restart_obsidian", lambda: True)
+    assert g.run(TODAY) == []
+    assert len(home) == 1 and "перезапущен" in home[0]
+    assert g.load_state()["fails"] == 0
+
+
+class FakeMac:
+    """pgrep answers come from `running`: True while the app is up."""
+
+    def __init__(self, monkeypatch, running, proxy=True):
+        self.calls, self.running = [], list(running)
+        monkeypatch.setattr(g.subprocess, "run", self.run)
+        monkeypatch.setattr(g.time, "sleep", lambda s: None)
+        monkeypatch.setattr(g, "obsidian_problem", lambda: None)
+
+        def connect(addr, timeout):
+            if not proxy:
+                raise ConnectionRefusedError
+            return type("S", (), {"close": lambda self: None})()
+
+        monkeypatch.setattr(g.socket, "create_connection", connect)
+
+    def run(self, cmd, **kw):
+        self.calls.append(cmd)
+        code = 0
+        if cmd[0] == "pgrep":
+            code = 0 if self.running.pop(0) else 1
+        return type("R", (), {"returncode": code, "stdout": ""})
+
+    def ran(self, name):
+        return [c for c in self.calls if c[0] == name]
+
+
+def test_restart_quits_gently_and_opens_with_the_proxy(monkeypatch):
+    mac = FakeMac(monkeypatch, [True, False, True])
+    assert REAL_RESTART() is True
+    assert mac.ran("pkill") == [["pkill", "-TERM", "-x", "Obsidian"]]
+    assert "--proxy-server=http://127.0.0.1:7890" in mac.ran("open")[0]
+
+
+def test_dead_proxy_leaves_obsidian_alone(monkeypatch):
+    mac = FakeMac(monkeypatch, [], proxy=False)
+    assert REAL_RESTART() is False
+    assert mac.calls == []
+
+
+def test_app_that_refuses_to_quit_is_not_opened_twice(monkeypatch):
+    mac = FakeMac(monkeypatch, [True] * g.QUIT_WAIT_SEC)
+    assert REAL_RESTART() is False
+    assert mac.ran("open") == []
+
+
+def test_app_that_did_not_come_back_is_a_failure(monkeypatch):
+    FakeMac(monkeypatch, [False, False])
+    assert REAL_RESTART() is False
+
+
+def test_timeout_during_restart_does_not_crash_the_guard(monkeypatch):
+    mac = FakeMac(monkeypatch, [])
+
+    def stuck(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, 10)
+
+    monkeypatch.setattr(g.subprocess, "run", stuck)
+    assert REAL_RESTART() is False
+    assert mac.calls == []
 
 
 def test_probe_memory_is_recorded(home, monkeypatch):

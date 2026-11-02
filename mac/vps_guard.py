@@ -14,9 +14,11 @@ import argparse
 import datetime as dt
 import json
 import os
+import socket
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,8 @@ FAILS_BEFORE_ALERT = 2
 REQUIRED = {"bridge.db", "env", "google-sa.json"}
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", HOST]
 OBSIDIAN_BIN = "/Applications/Obsidian.app/Contents/MacOS/Obsidian"
+PROXY_HOST, PROXY_PORT = "127.0.0.1", 7890
+QUIT_WAIT_SEC = 20
 
 
 def log(text: str) -> None:
@@ -65,6 +69,31 @@ def obsidian_problem() -> str | None:
     if app and not any("--proxy-server" in line for line in app):
         return "Obsidian запущен без прокси, синхронизация не работает"
     return None
+
+
+def obsidian_running() -> bool:
+    return subprocess.run(["pgrep", "-x", "Obsidian"], capture_output=True, timeout=10).returncode == 0
+
+
+def restart_obsidian() -> bool:
+    """macOS brings the app back after an update, without the proxy. True if it is fixed."""
+    try:
+        socket.create_connection((PROXY_HOST, PROXY_PORT), timeout=3).close()
+        subprocess.run(["pkill", "-TERM", "-x", "Obsidian"], capture_output=True, timeout=10)
+        for _ in range(QUIT_WAIT_SEC):
+            if not obsidian_running():
+                break
+            time.sleep(1)
+        else:
+            return False
+        subprocess.run(
+            ["open", "-g", "-a", "Obsidian", "--args", f"--proxy-server=http://{PROXY_HOST}:{PROXY_PORT}"],
+            capture_output=True, timeout=30,
+        )
+        time.sleep(5)
+        return obsidian_running() and obsidian_problem() is None
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def problems(status: dict[str, str] | None) -> list[str]:
@@ -226,7 +255,11 @@ def run(today: dt.date, force_backup: bool = False) -> list[str]:
         except (subprocess.SubprocessError, OSError, tarfile.TarError, RuntimeError) as exc:
             found.append(f"бэкап не получился: {str(exc)[:120]}")
 
-    for local in (check_twh(state, today, force_backup), obsidian_problem()):
+    no_proxy = obsidian_problem()
+    if no_proxy and restart_obsidian():
+        alert("🔄 Vault Bridge: Obsidian был запущен без прокси, перезапущен с прокси")
+        no_proxy = None
+    for local in (check_twh(state, today, force_backup), no_proxy):
         if local:
             found.append(local)
 

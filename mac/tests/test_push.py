@@ -90,18 +90,3 @@ def test_safety_valve(cfg, state):
         push(FakeClient(), state, cfg)
     s = push(FakeClient(), state, cfg, force=True)
     assert s.sent == 6
-
-
-def test_push_can_be_handed_over_to_the_bot(cfg, state, monkeypatch):
-    from dataclasses import replace
-
-    import sync
-
-    called = []
-    monkeypatch.setattr(sync, "push", lambda *a, **k: called.append(1))
-    off = replace(cfg, push_enabled=False)
-    from vault_bridge.compile import CompileStats
-    from vault_bridge.pull import PullStats
-    from vault_bridge.push import PushStats
-    text = sync.report(off, PullStats(), PushStats(), CompileStats())
-    assert "из волта" not in text

@@ -430,7 +430,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
 </div>
 <main class="am-sheet">
-<header class="am-head"><h1>Vault Bridge — предлагаемая архитектура</h1><p class="am-sub">Синхронизация переезжает на VPS, сборка вики остаётся на Mac</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>этап 2 включён, этап 3 впереди</span></div><div class="am-intro am-md"><div class="am-md"><p>Сообщение уже попадает в Obsidian сразу с сервера, без Mac. Осталось перенести отправку заметок в Telegram: тогда Mac будет отвечать только за вики, а всё остальное продолжит работать без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.</p>
+<header class="am-head"><h1>Vault Bridge — предлагаемая архитектура</h1><p class="am-sub">Синхронизация переезжает на VPS, сборка вики остаётся на Mac</p><div class="am-head-meta"><span><b>date</b>01.11.2026</span><span><b>status</b>этапы 2 и 3 включены, остаётся трекер</span></div><div class="am-intro am-md"><div class="am-md"><p>Перенос завершён: сообщения попадают в Obsidian с сервера, заметки уходят в Telegram с сервера. Mac отвечает за вики и теги, а всё остальное работает без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.</p>
 </div></div></header>
 <div class="am-frame">
 <div class="am-ruler am-ruler--top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--bottom" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div><div class="am-ruler am-ruler--left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="am-ruler am-ruler--right" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
@@ -465,8 +465,8 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td>Модуль волта в боте</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>частично</span></td>
-<td>пишет Inbox, отправка заметок в темы на этапе 3</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
+<td>пишет Inbox и отправляет заметки в темы</td>
 </tr>
 <tr>
 <td>Бэкап вне сервера</td>
@@ -480,17 +480,17 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td>SQLite</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
-<td>журнал бота и sha256 заметок вместо <code>state.db</code> на Mac</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
+<td>журнал бота и таблица <code>published</code> вместо записей на Mac</td>
 </tr>
 <tr>
 <td>Claude Code на Mac</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
-<td>только вики, без связи с VPS</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
+<td>вики и теги</td>
 </tr>
 <tr>
 <td>launchd на Mac</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>этап 3</span></td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>работает</span></td>
 <td>запускает Obsidian и сборку вики</td>
 </tr>
 <tr>
@@ -500,18 +500,18 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </tr>
 <tr>
 <td><code>sync.py</code>: push</td>
-<td><span class="am-status am-status--no"><span class="am-status-icon" aria-hidden="true">✗</span>уходит</span></td>
-<td>эту работу выполнит модуль волта</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>запасной</span></td>
+<td>выключен, остаётся для отката</td>
 </tr>
 <tr>
 <td>SSH-туннель</td>
-<td><span class="am-status am-status--no"><span class="am-status-icon" aria-hidden="true">✗</span>уходит</span></td>
-<td>Mac не обращается к VPS</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>остаётся</span></td>
+<td>нужен для отчёта о вики</td>
 </tr>
 <tr>
 <td>HTTP API, порт 8088</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>зависит от веба</span></td>
-<td>останется, только если появится веб-сервис</td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>остаётся</span></td>
+<td>отчёт о вики, позже веб-сервис</td>
 </tr>
 <tr>
 <td>Протокол ack</td>
@@ -549,7 +549,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tr>
 <td>Нужен включённый Mac</td>
 <td>для всего</td>
-<td>для вики и пока для отправки заметок</td>
+<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>только для вики и тегов</span></td>
 </tr>
 <tr>
 <td>Нужно открытое приложение Obsidian на Mac</td>
@@ -564,7 +564,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tr>
 <td>Заметка с iPhone доходит до Telegram</td>
 <td>если Obsidian открыт на Mac</td>
-<td><span class="am-status am-status--ok"><span class="am-status-icon" aria-hidden="true">✓</span>без Mac</span></td>
+<td>ok без Mac, раз в сутки или по <code>/publish</code></td>
 </tr>
 <tr>
 <td>Память VPS</td>
@@ -606,7 +606,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <tr>
 <td>Б. Obsidian</td>
 <td><code>TWH/Tasks/Работа.md</code> и <code>Личное.md</code>, сервер пишет файлы и читает правки</td>
-<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>после этапа 3 переноса</span></td>
+<td><span class="am-status am-status--warn"><span class="am-status-icon" aria-hidden="true">!</span>следующий</span></td>
 </tr>
 <tr>
 <td>В. Веб-сервис</td>
@@ -620,7 +620,7 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </div>
 </div>
 </main>
-<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-01 16:52</footer>
+<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-02 11:00</footer>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 template: sheet
 theme: blueprint
@@ -628,9 +628,9 @@ title: Vault Bridge — предлагаемая архитектура
 subtitle: Синхронизация переезжает на VPS, сборка вики остаётся на Mac
 cols: 4
 date: 01.11.2026
-status: этап 2 включён, этап 3 впереди
+status: этапы 2 и 3 включены, остаётся трекер
 ---
-Сообщение уже попадает в Obsidian сразу с сервера, без Mac. Осталось перенести отправку заметок в Telegram: тогда Mac будет отвечать только за вики, а всё остальное продолжит работать без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.
+Перенос завершён: сообщения попадают в Obsidian с сервера, заметки уходят в Telegram с сервера. Mac отвечает за вики и теги, а всё остальное работает без него. Голос и напоминания не меняются. Трекер задач уже работает на VPS, его база остаётся главной.
 
 ## 1. Как будет {span=4 meta=&quot;выделено: новое или изменённое&quot;}
 ```flow TB
@@ -697,16 +697,16 @@ group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidi
 |---|---|---|
 | Клиент `ob sync` | ok работает | отдельный контейнер, связывает VPS с Obsidian Sync в обе стороны |
 | Папка `TWH` на VPS | ok работает | остальные папки исключены, в корне лежат `CLAUDE.md` и `AGENTS.md` |
-| Модуль волта в боте | warn частично | пишет Inbox, отправка заметок в темы на этапе 3 |
+| Модуль волта в боте | ok работает | пишет Inbox и отправляет заметки в темы |
 | Бэкап вне сервера | ok готово | копия базы и секретов на другой машине |
 | Контроль на Mac | ok готово | проверяет VPS раз в час, оповещает при сбое |
-| SQLite | warn этап 3 | журнал бота и sha256 заметок вместо `state.db` на Mac |
-| Claude Code на Mac | warn этап 3 | только вики, без связи с VPS |
-| launchd на Mac | warn этап 3 | запускает Obsidian и сборку вики |
+| SQLite | ok работает | журнал бота и таблица `published` вместо записей на Mac |
+| Claude Code на Mac | ok работает | вики и теги |
+| launchd на Mac | ok работает | запускает Obsidian и сборку вики |
 | `sync.py`: pull | warn запасной | очередь пуста, остаётся для отката |
-| `sync.py`: push | no уходит | эту работу выполнит модуль волта |
-| SSH-туннель | no уходит | Mac не обращается к VPS |
-| HTTP API, порт 8088 | warn зависит от веба | останется, только если появится веб-сервис |
+| `sync.py`: push | warn запасной | выключен, остаётся для отката |
+| SSH-туннель | warn остаётся | нужен для отчёта о вики |
+| HTTP API, порт 8088 | warn остаётся | отчёт о вики, позже веб-сервис |
 | Протокол ack | ok внутри бота | запись и подтверждение идут в одном процессе |
 | stt, Haiku, Calendar | без изменений | голос и напоминания работают как раньше |
 | Таблица `tasks` | ok готово | база трекера, файлы в `TWH/Tasks` станут её копией |
@@ -715,10 +715,10 @@ group Облачные сервисы: Claude Haiku API, Google Calendar, Obsidi
 | Показатель | Сейчас | Станет |
 |---|---|---|
 | Запись доходит до волта | до суток | ok 2 секунды, до устройств через Sync |
-| Нужен включённый Mac | для всего | для вики и пока для отправки заметок |
+| Нужен включённый Mac | для всего | ok только для вики и тегов |
 | Нужно открытое приложение Obsidian на Mac | да | только для вики |
 | Запись защищена копией вне VPS | no нет | ok да, в Obsidian Sync и снимках на Mac |
-| Заметка с iPhone доходит до Telegram | если Obsidian открыт на Mac | ok без Mac |
+| Заметка с iPhone доходит до Telegram | если Obsidian открыт на Mac | ok без Mac, раз в сутки или по `/publish` |
 | Память VPS | без изменений | warn плюс 42 МБ, замер `ob` |
 
 ```callout warn Главный минус
@@ -767,7 +767,7 @@ note launchd, Claude: Mac выключен, значит вики обновит
 | Шаг | Что входит | Статус |
 |---|---|---|
 | А. Telegram | две темы, карточки с кнопками, дайджест, таблица `tasks` | ok готово |
-| Б. Obsidian | `TWH/Tasks/Работа.md` и `Личное.md`, сервер пишет файлы и читает правки | warn после этапа 3 переноса |
+| Б. Obsidian | `TWH/Tasks/Работа.md` и `Личное.md`, сервер пишет файлы и читает правки | warn следующий |
 | В. Веб-сервис | отдельный процесс без своей базы, вход по паролю, лимит памяти 128 МБ | warn решение отложено |
 
 Шаг Б идёт после переноса: так задачи обновляются примерно за минуту и не зависят от Mac.

@@ -8,6 +8,8 @@ middle of a job, an upgrade of an existing database, the life of a task over sev
 import asyncio
 import datetime as dt
 import importlib.util
+import os
+import shutil
 import sqlite3
 import sys
 import time
@@ -24,11 +26,13 @@ from aiohttp.test_utils import TestClient, TestServer
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage, SetMessageReaction
+from aiogram.methods import (
+    AnswerCallbackQuery, DeleteMessage, EditMessageText, SendMessage, SetMessageReaction,
+)
 from aiogram.types import Chat, Message, Update
 
 import main
-from bridge import db, gcal, handlers, llm, stt, tasks, vault
+from bridge import db, gcal, handlers, llm, publish, stt, tasks, vault
 from bridge.api import build_app
 from config import settings
 
@@ -717,3 +721,132 @@ def test_bot_and_mac_build_identical_notes(monkeypatch, records):
     finally:
         monkeypatch.delenv("TZ")
         time.tzset()
+
+
+# --- the bot sends own notes (docs/migration-plan.md, stage 3) ----------------------------
+OLD_FILE = 1_700_000_000
+
+
+def mac_notes() -> Any:
+    """The Mac's writer of tags: what it produces must look unchanged to the bot."""
+    path = Path(__file__).resolve().parents[2] / "mac/vault_bridge/notes.py"
+    spec = importlib.util.spec_from_file_location("mac_notes", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["mac_notes"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+async def sending(writing, monkeypatch):
+    monkeypatch.setattr(settings, "publish_notes", True)
+    return writing
+
+
+def own(env, rel: str, text: str) -> Path:
+    p = env.root / "TWH" / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    os.utime(p, (OLD_FILE, OLD_FILE))
+    return p
+
+
+def posts(env, topic: int) -> list[Any]:
+    return [c for c in env.tg.sent() if c.message_thread_id == topic]
+
+
+async def test_publish_command_goes_through_the_real_dispatcher(sending):
+    own(sending, "Work/план.md", "текст плана")
+    await sending.write(50, settings.topic_tech, "/publish")
+
+    (post,) = posts(sending, settings.topic_work)
+    assert "план" in post.text and post.parse_mode == "HTML"
+    assert sending.tg.sent()[-1].text == "Заметки: 1 новых, 0 правок."
+    assert await db.pending() == []                     # the command is not a note
+
+
+async def test_publish_command_from_a_stranger_is_stored_nowhere(sending):
+    own(sending, "Work/план.md", "текст")
+    await sending.write(50, settings.topic_tech, "/publish", user=999)
+    assert posts(sending, settings.topic_work) == [] and await db.pending() == []
+
+
+async def test_publish_without_the_switch_says_so(sending, monkeypatch):
+    monkeypatch.setattr(settings, "publish_notes", False)
+    own(sending, "Work/план.md", "текст")
+    await sending.write(50, settings.topic_tech, "/publish")
+    assert posts(sending, settings.topic_work) == []
+    assert "выключена" in sending.tg.sent()[-1].text
+
+
+async def test_the_whole_way_of_both_directions_at_once(sending):
+    await sending.write(5, settings.topic_work, "запись из телеграма")
+    await vault.write_pending(sending.bot)
+    own(sending, "Work/заметка.md", "заметка из обсидиана")
+
+    stats = await publish.publish_once(sending.bot)
+    assert stats.sent == 1                              # the Inbox note does not come back
+    assert (await publish.publish_once(sending.bot)).sent == 0
+    assert note(sending, 5).exists()
+
+
+async def test_note_tagged_by_the_mac_is_not_a_change_for_the_bot(sending):
+    mac = mac_notes()
+    plain = own(sending, "Work/без_заголовка.md", "текст\n")
+    head = own(sending, "Work/с_заголовком.md", "---\ntitle: т\n---\nтекст\n")
+    await publish.publish_once(sending.bot)
+    edits = len(sending.tg.sent(EditMessageText))
+
+    for path in (plain, head):
+        path.write_text(mac.set_tags(path.read_text(encoding="utf-8"), ["work", "бюджет"]), encoding="utf-8")
+        os.utime(path, (OLD_FILE, OLD_FILE))
+    stats = await publish.publish_once(sending.bot)
+    assert (stats.sent, stats.edited) == (0, 0) and len(sending.tg.sent(EditMessageText)) == edits
+
+    plain.write_text(plain.read_text(encoding="utf-8") + "правка\n", encoding="utf-8")
+    os.utime(plain, (OLD_FILE, OLD_FILE))
+    assert (await publish.publish_once(sending.bot)).edited == 1
+
+
+async def test_note_that_got_shorter_loses_its_extra_posts(sending):
+    path = own(sending, "Work/длинная.md", "слово " * 1000)
+    await publish.publish_once(sending.bot)
+    assert len(posts(sending, settings.topic_work)) == 2
+
+    path.write_text("коротко", encoding="utf-8")
+    os.utime(path, (OLD_FILE, OLD_FILE))
+    await publish.publish_once(sending.bot)
+    assert len(sending.tg.sent(DeleteMessage)) == 1
+    row = (await db.published_all())["TWH/Work/длинная.md"]
+    assert len(row["msg_ids"]) == 1
+
+
+async def test_renamed_note_is_new_and_deleted_note_leaves_its_post(sending):
+    path = own(sending, "Work/старое.md", "текст")
+    await publish.publish_once(sending.bot)
+    path.rename(path.with_name("новое.md"))
+    assert (await publish.publish_once(sending.bot)).sent == 1
+
+    path.with_name("новое.md").unlink()
+    stats = await publish.publish_once(sending.bot)
+    assert (stats.sent, stats.edited) == (0, 0) and sending.tg.sent(DeleteMessage) == []
+
+
+async def test_publish_loop_survives_a_failure(sending, monkeypatch):
+    sleep = AsyncMock(side_effect=[None, None, RuntimeError("stop")])
+    monkeypatch.setattr(publish.asyncio, "sleep", sleep)
+    daily = AsyncMock(side_effect=OSError("disk"))
+    monkeypatch.setattr(publish, "publish_daily", daily)
+    with pytest.raises(RuntimeError, match="stop"):
+        await publish.publish_loop(sending.bot)
+    assert daily.await_count == 3
+
+
+async def test_empty_vault_after_a_failure_sends_and_deletes_nothing(sending):
+    own(sending, "Work/заметка.md", "текст")
+    await publish.publish_once(sending.bot)
+    shutil.rmtree(sending.root / "TWH")
+    stats = await publish.publish_once(sending.bot)
+    assert (stats.sent, stats.edited) == (0, 0) and sending.tg.sent(DeleteMessage) == []
+    assert "TWH/Work/заметка.md" in await db.published_all()

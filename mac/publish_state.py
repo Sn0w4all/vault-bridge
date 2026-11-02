@@ -21,6 +21,25 @@ from vault_bridge.tunnel import tunnel
 HOME = Path.home() / ".vault-bridge"
 
 
+def to_bot(api: httpx.Client, state: State) -> int:
+    notes = {}
+    for (path,) in state.db.execute("SELECT path FROM notes").fetchall():
+        n = dataclasses.asdict(state.note(path))
+        notes[path] = {k: n[k] for k in ("block", "hash", "msg_ids")}
+    resp = api.post("/published", content=json.dumps({"notes": notes}))
+    resp.raise_for_status()
+    return int(resp.json()["saved"])
+
+
+def from_bot(api: httpx.Client, state: State) -> int:
+    resp = api.get("/published")
+    resp.raise_for_status()
+    notes = resp.json()["notes"]
+    for path, n in notes.items():
+        state.save_note(path, n["block"], n["hash"], n["msg_ids"])
+    return len(notes)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("direction", choices=["to-bot", "from-bot"])
@@ -30,22 +49,8 @@ def main() -> int:
     headers = {"Authorization": f"Bearer {cfg.api_token}"}
     with tunnel(cfg.ssh_host, cfg.remote_port) as url:
         with httpx.Client(base_url=url, headers=headers, timeout=30, trust_env=False) as api:
-            if args.direction == "to-bot":
-                rows = state.db.execute("SELECT path FROM notes").fetchall()
-                notes = {}
-                for (path,) in rows:
-                    n = dataclasses.asdict(state.note(path))
-                    notes[path] = {k: n[k] for k in ("block", "hash", "msg_ids")}
-                resp = api.post("/published", content=json.dumps({"notes": notes}))
-                resp.raise_for_status()
-                print("saved on the bot:", resp.json()["saved"])
-            else:
-                resp = api.get("/published")
-                resp.raise_for_status()
-                notes = resp.json()["notes"]
-                for path, n in notes.items():
-                    state.save_note(path, n["block"], n["hash"], n["msg_ids"])
-                print("saved on the Mac:", len(notes))
+            move = to_bot if args.direction == "to-bot" else from_bot
+            print("saved:", move(api, state))
     return 0
 
 

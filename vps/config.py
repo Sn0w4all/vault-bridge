@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     # `ob` runs as the image's `node` user; -1 leaves ownership alone.
     vault_uid: int = 1000
 
+    # --- watch ---
+    watch_interval_sec: int = 600
+    # A dead-man's switch such as healthchecks.io: pinged only while all checks pass, so it
+    # also tells when the whole server is gone. Empty = no ping.
+    heartbeat_url: str = ""
+
     # --- limits ---
     # Bot API getFile refuses anything above 20 MB.
     max_file_mb: int = 20

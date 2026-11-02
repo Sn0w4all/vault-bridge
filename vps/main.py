@@ -17,6 +17,7 @@ from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
 from bridge.tasks import tasks_loop
 from bridge.vault import vault_loop
+from bridge.watch import watch_loop
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -50,6 +51,7 @@ async def main() -> None:
     reminders_task = asyncio.create_task(reminders_loop(bot))
     tasks_task = asyncio.create_task(tasks_loop(bot))
     publish_task = asyncio.create_task(publish_loop(bot))
+    watch_task = asyncio.create_task(watch_loop(bot))
     vault_task = asyncio.create_task(vault_loop(bot))
     cleanup_task = asyncio.create_task(cleanup_loop())
 
@@ -76,6 +78,7 @@ async def main() -> None:
         reminders_task.cancel()
         tasks_task.cancel()
         publish_task.cancel()
+        watch_task.cancel()
         vault_task.cancel()
         cleanup_task.cancel()
         await runner.cleanup()

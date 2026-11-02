@@ -15,7 +15,6 @@ All routes require ``Authorization: Bearer <API_TOKEN>``.
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import hmac
 from pathlib import Path
 
@@ -23,7 +22,7 @@ import structlog
 from aiogram import Bot
 from aiohttp import web
 
-from bridge import db, tg
+from bridge import db, tg, watch
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -41,18 +40,10 @@ async def _auth(request: web.Request, handler):  # type: ignore[no-untyped-def]
     return await handler(request)
 
 
-async def _vault_lag_min() -> int:
-    oldest = await db.oldest_undelivered()
-    if oldest is None:
-        return 0
-    age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(oldest)
-    return int(age.total_seconds() // 60)
-
-
 async def health(_: web.Request) -> web.Response:
     body = {"ok": True, **(await db.stats())}
     if settings.vault_dir:  # /pending is empty now, so this is the only sign of a stuck write
-        body["vault_lag_min"] = await _vault_lag_min()
+        body["vault_lag_min"] = await watch.vault_lag_min()
     return web.json_response(body)
 
 
@@ -117,14 +108,7 @@ async def delete(request: web.Request) -> web.Response:
 
 async def notify(request: web.Request) -> web.Response:
     body = await request.json()
-    bot = request.app[_BOT]
-    text = str(body["text"])[:4000]
-    msg = await tg.retry_flood(
-        lambda: bot.send_message(
-            chat_id=settings.group_id, message_thread_id=settings.topic_tech, text=text
-        )
-    )
-    return web.json_response({"msg_id": msg.message_id})
+    return web.json_response({"msg_id": await tg.notify(request.app[_BOT], str(body["text"]))})
 
 
 async def published_get(_: web.Request) -> web.Response:

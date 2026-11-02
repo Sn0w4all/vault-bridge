@@ -133,12 +133,6 @@ async def publish_once(bot: Bot, force: bool = False) -> Stats:
     return stats
 
 
-async def _notify(bot: Bot, text: str) -> None:
-    await tg.retry_flood(lambda: bot.send_message(
-        chat_id=settings.group_id, message_thread_id=settings.topic_tech, text=text
-    ))
-
-
 async def publish_daily(bot: Bot) -> None:
     now = llm.now_local()
     today = now.date().isoformat()
@@ -148,11 +142,11 @@ async def publish_daily(bot: Bot) -> None:
         stats = await publish_once(bot)
     except TooManyChanges as exc:
         await db.kv_set("publish_day", today)  # asked once, not every five minutes
-        await _notify(bot, f"⏸ Заметки не отправлены: {exc}")
+        await tg.notify(bot, f"⏸ Заметки не отправлены: {exc}")
         return
     await db.kv_set("publish_day", today)
     if stats.sent or stats.edited:
-        await _notify(bot, f"📤 из волта в TG: {stats.sent} новых, {stats.edited} правок")
+        await tg.notify(bot, f"📤 из волта в TG: {stats.sent} новых, {stats.edited} правок")
 
 
 async def publish_loop(bot: Bot) -> None:

@@ -1,5 +1,6 @@
 import datetime as dt
 import io
+import sqlite3
 import subprocess
 import tarfile
 
@@ -55,8 +56,6 @@ def fake_ssh(monkeypatch, payload=None, fail=False):
     ({**OK, "disk_free_mb": "900"}, ["900 МБ"]),
     ({**OK, "vault_sync": "false"}, ["vault-sync"]),
     ({**OK, "vault_sync": "true", "vault_sync_mb": "21"}, []),
-    ({**OK, "vault_lag_min": "15"}, []),
-    ({**OK, "vault_lag_min": "16"}, ["16 мин"]),
     ({**OK, "vault_sync_errors": "0"}, []),
     ({**OK, "vault_sync_errors": "3"}, ["Obsidian Sync"]),
     ({}, ["контейнер бота", "контейнер stt", "API бота"]),
@@ -223,6 +222,39 @@ def test_timeout_during_restart_does_not_crash_the_guard(monkeypatch):
     monkeypatch.setattr(g.subprocess, "run", stuck)
     assert REAL_RESTART() is False
     assert mac.calls == []
+
+
+def sync_state(when):
+    db = sqlite3.connect(g.HOME / "state.db")
+    db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+    if when:
+        db.execute("INSERT OR REPLACE INTO kv VALUES ('last_success', ?)", (when,))
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("last,alarm", [
+    ("2026-11-01", False), ("2026-10-31", False), ("2026-10-30", True), ("2026-10-01", True),
+])
+def test_stale_wiki_build_is_noticed(home, monkeypatch, last, alarm):
+    g.HOME.mkdir(exist_ok=True)
+    sync_state(last)
+    assert bool(g.sync_problem(TODAY)) is alarm
+
+
+def test_no_state_or_no_run_yet_is_not_a_problem(home):
+    assert g.sync_problem(TODAY) is None
+    sync_state(None)
+    assert g.sync_problem(TODAY) is None
+
+
+def test_stale_build_reaches_the_alert(home, monkeypatch):
+    sync_state("2026-10-01")
+    fake_ssh(monkeypatch, archive("./bridge.db", "./env", "./google-sa.json"))
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    g.run(TODAY)
+    g.run(TODAY)
+    assert "вики не собиралась" in home[0]
 
 
 def test_probe_memory_is_recorded(home, monkeypatch):

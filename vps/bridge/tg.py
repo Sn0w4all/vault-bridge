@@ -12,6 +12,8 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import LinkPreviewOptions, ReactionTypeEmoji
 
+from config import settings
+
 log = structlog.get_logger(__name__)
 
 T = TypeVar("T")
@@ -99,6 +101,14 @@ async def edit_html(bot: Bot, chat_id: int, msg_id: int, text: str) -> None:
 def message_link(chat_id: int, msg_id: int) -> str:
     internal = str(chat_id).removeprefix("-100")
     return f"https://t.me/c/{internal}/{msg_id}"
+
+
+async def notify(bot: Bot, text: str) -> int:
+    """A plain message to the tech topic: reports and alerts."""
+    msg = await retry_flood(lambda: bot.send_message(
+        chat_id=settings.group_id, message_thread_id=settings.topic_tech, text=text[:4000]
+    ))
+    return msg.message_id
 
 
 async def delete(bot: Bot, chat_id: int, msg_id: int) -> None:

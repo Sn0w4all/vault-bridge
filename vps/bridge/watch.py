@@ -1,0 +1,90 @@
+"""The server watches itself: the main work moved here, and the Mac's guard sleeps with the Mac.
+
+Every ten minutes the bot checks what it should have done. A problem counts after two checks
+in a row and is reported once, recovery once. While everything passes it pings HEARTBEAT_URL,
+so an outside monitor notices even a dead server. Docker and disk stay with the Mac's guard:
+a process cannot report that it is gone.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+from typing import Any
+
+import aiohttp
+import structlog
+from aiogram import Bot
+
+from bridge import db, llm, tg
+from config import settings
+
+log = structlog.get_logger(__name__)
+
+MAX_VAULT_LAG_MIN = 15
+FAILS_BEFORE_ALERT = 2
+
+
+async def vault_lag_min() -> int:
+    oldest = await db.oldest_undelivered()
+    if oldest is None:
+        return 0
+    age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(oldest)
+    return int(age.total_seconds() // 60)
+
+
+async def problems(now: dt.datetime) -> list[str]:
+    found = []
+    today = now.date().isoformat()
+    if settings.vault_dir:
+        lag = await vault_lag_min()
+        if lag > MAX_VAULT_LAG_MIN:
+            found.append(f"заметки не пишутся в волт уже {lag} мин")
+    # An hour of grace: both jobs run within minutes of their hour.
+    if settings.publish_notes and now.hour > settings.publish_hour:
+        if await db.kv_get("publish_day") != today:
+            found.append("заметки сегодня не отправлены в Telegram")
+    if now.hour > settings.digest_hour:
+        for area, topic in settings.task_topics.items():
+            weekend = area == "work" and now.weekday() >= 5
+            if topic and not weekend and await db.kv_get(f"digest:{area}") != today:
+                found.append(f"дайджест «{area}» сегодня не отправлен")
+    return found
+
+
+async def _ping() -> None:
+    try:
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(settings.heartbeat_url) as resp:
+                await resp.read()
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        log.warning("heartbeat_failed", error=repr(exc))
+
+
+async def check_once(bot: Bot) -> list[str]:
+    found = await problems(llm.now_local())
+    saved: dict[str, Any] = json.loads(await db.kv_get("watch") or "{}")
+    fails, alerted = saved.get("fails", 0), saved.get("alerted", False)
+    if found:
+        fails += 1
+        if fails >= FAILS_BEFORE_ALERT and not alerted:
+            await tg.notify(bot, "⚠️ Сервер: " + "; ".join(found))
+            alerted = True
+    else:
+        if alerted:
+            await tg.notify(bot, "✅ Сервер снова в порядке")
+        fails, alerted = 0, False
+        if settings.heartbeat_url:
+            await _ping()
+    await db.kv_set("watch", json.dumps({"fails": fails, "alerted": alerted}))
+    return found
+
+
+async def watch_loop(bot: Bot) -> None:
+    while True:
+        await asyncio.sleep(settings.watch_interval_sec)
+        try:
+            await check_once(bot)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("watch_failed", error=repr(exc))

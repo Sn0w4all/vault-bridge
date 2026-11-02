@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -34,7 +35,8 @@ CONFIG = Path(__file__).resolve().parent / "config.toml"
 
 KEEP = 14
 MIN_FREE_MB = 1024
-MAX_VAULT_LAG_MIN = 15
+# The nightly build runs daily; two days without one is a stuck wiki, not a late run.
+MAX_SYNC_AGE_DAYS = 2
 MAX_DROP = 0.5
 # One failed hourly check may just be a Mac that woke up without network yet.
 FAILS_BEFORE_ALERT = 2
@@ -69,6 +71,22 @@ def obsidian_problem() -> str | None:
     if app and not any("--proxy-server" in line for line in app):
         return "Obsidian запущен без прокси, синхронизация не работает"
     return None
+
+
+def sync_problem(today: dt.date) -> str | None:
+    """The sync reports through the server, so a Mac-side failure can stay silent."""
+    if not (HOME / "state.db").is_file():
+        return None
+    try:
+        db = sqlite3.connect(f"file:{HOME / 'state.db'}?mode=ro", uri=True)
+        row = db.execute("SELECT v FROM kv WHERE k = 'last_success'").fetchone()
+        db.close()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    age = (today - dt.date.fromisoformat(row[0])).days
+    return f"вики не собиралась уже {age} дн." if age >= MAX_SYNC_AGE_DAYS else None
 
 
 def obsidian_running() -> bool:
@@ -111,9 +129,6 @@ def problems(status: dict[str, str] | None) -> list[str]:
     free = status.get("disk_free_mb", "")
     if free.isdigit() and int(free) < MIN_FREE_MB:
         found.append(f"на диске VPS осталось {free} МБ")
-    lag = status.get("vault_lag_min", "")
-    if lag.isdigit() and int(lag) > MAX_VAULT_LAG_MIN:
-        found.append(f"заметки не пишутся в волт уже {lag} мин")
     errors = status.get("vault_sync_errors", "")
     if errors.isdigit() and int(errors) > 0:
         found.append(f"ошибок Obsidian Sync на сервере за час: {errors}")
@@ -259,7 +274,7 @@ def run(today: dt.date, force_backup: bool = False) -> list[str]:
     if no_proxy and restart_obsidian():
         alert("🔄 Vault Bridge: Obsidian был запущен без прокси, перезапущен с прокси")
         no_proxy = None
-    for local in (check_twh(state, today, force_backup), no_proxy):
+    for local in (check_twh(state, today, force_backup), no_proxy, sync_problem(today)):
         if local:
             found.append(local)
 

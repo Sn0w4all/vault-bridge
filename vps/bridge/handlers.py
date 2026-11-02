@@ -18,7 +18,7 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
-from bridge import db, publish, reminders, stt, tasks, tg
+from bridge import db, llm, publish, reminders, stt, tasks, tg, watch
 from bridge.md_render import Entity, entities_to_md, forward_line
 from config import VAULT_BLOCKS, settings
 
@@ -170,7 +170,10 @@ async def cmd_status(message: Message) -> None:
     if not message.from_user or message.from_user.id != settings.owner_id:
         return
     s = await db.stats()
-    await message.reply(f"В очереди: {s['pending']} · всего сообщений: {s['total']}")
+    lines = [f"В очереди: {s['pending']} · всего сообщений: {s['total']}"]
+    found = await watch.problems(llm.now_local())
+    lines += [f"⚠️ {p}" for p in found] or ["✅ проверки сервера в порядке"]
+    await message.reply("\n".join(lines))
 
 
 @router.message(Command("publish"))

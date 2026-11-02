@@ -1,7 +1,9 @@
 """Frontmatter and atomic-write helpers shared by pull/push/compile."""
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -20,6 +22,60 @@ def split_frontmatter(text: str) -> tuple[dict[str, str], str]:
             meta[k.strip()] = v.strip().strip("'\"")
     body = text[end + 4 :]
     return meta, body.removeprefix("\n")
+
+
+def strip_tags(text: str) -> str:
+    """The note as it was before tagging: no `tags:` field, no block that held only tags."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---", 4)
+    if end == -1:
+        return text
+    kept: list[str] = []
+    in_tags = False
+    for line in text[4:end].split("\n"):
+        if line.startswith("tags:"):
+            in_tags = True
+        elif not (in_tags and line.startswith((" ", "\t", "- "))):
+            in_tags = False
+            kept.append(line)
+    if not any(line.strip() for line in kept):
+        return text[end + 4 :].removeprefix("\n")
+    return "---\n" + "\n".join(kept) + text[end:]
+
+
+def content_hash(text: str) -> str:
+    """Tags reach neither Telegram nor the wiki, so a tag change is not a change of the note."""
+    return hashlib.sha256(strip_tags(text).encode()).hexdigest()
+
+
+def get_tags(text: str) -> list[str]:
+    if not text.startswith("---\n") or (end := text.find("\n---", 4)) == -1:
+        return []
+    lines = text[4:end].split("\n")
+    for i, line in enumerate(lines):
+        if not line.startswith("tags:"):
+            continue
+        value = line[5:].strip()
+        if value:
+            return [t.strip(" '\"") for t in value.strip("[]").split(",") if t.strip(" '\"")]
+        items = []
+        for item in lines[i + 1 :]:
+            if not re.match(r"\s*- ", item):
+                break
+            items.append(item.split("-", 1)[1].strip(" '\""))
+        return items
+    return []
+
+
+def set_tags(text: str, tags: list[str]) -> str:
+    bare = strip_tags(text)
+    if not tags:
+        return bare
+    line = "tags: [" + ", ".join(tags) + "]"
+    if bare.startswith("---\n") and (end := bare.find("\n---", 4)) != -1:
+        return f"{bare[:end]}\n{line}{bare[end:]}"
+    return f"---\n{line}\n---\n{bare}"
 
 
 def atomic_write(path: Path, data: bytes | str) -> None:

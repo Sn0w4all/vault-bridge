@@ -30,6 +30,9 @@ class Config:
     claude_oauth_token: str | None = None
     # The agent runs without user settings, so it cannot inherit a proxy from them.
     claude_https_proxy: str | None = None
+    # The tagging step runs only while this dictionary exists in the vault.
+    tags_file: str = "TWH/Теги.md"
+    tag_model: str | None = "haiku"
     compile_timeout_sec: int = 900
     compile_batch: int = 40
     exclude: tuple[str, ...] = field(default=("Inbox", "Wiki", ".obsidian", ".trash", "Templates"))

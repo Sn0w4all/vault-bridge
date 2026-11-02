@@ -27,6 +27,9 @@ claude_bin = "/opt/homebrew/bin/claude"
 # in its environment and the agent ignores user settings on purpose.
 # claude_https_proxy = "http://127.0.0.1:7890"
 compile_timeout_sec = 900
+# Tags: the step is off until this dictionary exists in the vault.
+# tags_file = "TWH/Теги.md"
+# tag_model = "haiku"
 compile_batch = 40
 
 # Folders that are never sent to Telegram.

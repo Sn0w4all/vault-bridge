@@ -5,7 +5,6 @@ most one duplicate part. A changed note edits its existing messages in place.
 """
 from __future__ import annotations
 
-import hashlib
 import html
 import logging
 from collections.abc import Iterator
@@ -15,7 +14,7 @@ from pathlib import Path
 from vault_bridge.canvas_text import canvas_to_md
 from vault_bridge.client import BridgeClient, Gone
 from vault_bridge.config import Config
-from vault_bridge.notes import split_frontmatter
+from vault_bridge.notes import content_hash, split_frontmatter
 from vault_bridge.state import State
 from vault_bridge.tg_format import to_messages
 
@@ -99,7 +98,7 @@ def push(
         raw = path.read_text(encoding="utf-8", errors="replace")
         if path.suffix == ".md" and split_frontmatter(raw)[0].get("source") == "tg":
             continue
-        digest = hashlib.sha256(raw.encode()).hexdigest()
+        digest = content_hash(raw)
         prev = state.note(rel)
         if prev and prev.hash == digest and prev.block == block:
             continue

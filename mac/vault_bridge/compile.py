@@ -8,7 +8,6 @@ failed run changes nothing and the next day picks it up.
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import json
 import logging
 import os
@@ -18,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vault_bridge.config import Block, Config
-from vault_bridge.notes import split_frontmatter
+from vault_bridge.notes import content_hash, split_frontmatter
 from vault_bridge.push import iter_notes
 from vault_bridge.state import State
 
@@ -67,10 +66,10 @@ def own_changes(cfg: Config, state: State, block: Block) -> tuple[dict[str, str]
     for key, path in iter_notes(cfg):
         if key != block.key:
             continue
-        data = path.read_bytes()
-        meta, _ = split_frontmatter(data.decode("utf-8", errors="replace"))
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        meta, _ = split_frontmatter(text)
         if meta.get("source") != "tg":
-            current[path.relative_to(cfg.vault).as_posix()] = hashlib.sha256(data).hexdigest()
+            current[path.relative_to(cfg.vault).as_posix()] = content_hash(text)
     changed = {p: h for p, h in current.items() if known.get(p) != h}
     return changed, sorted(set(known) - set(current))
 
@@ -146,6 +145,16 @@ def build_prompt(
     )
 
 
+def claude_env(cfg: Config) -> dict[str, str]:
+    env = dict(os.environ)
+    if cfg.claude_oauth_token:
+        # Long-lived token from `claude setup-token`; survives where the browser login expires.
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg.claude_oauth_token
+    if cfg.claude_https_proxy:
+        env["HTTPS_PROXY"] = env["HTTP_PROXY"] = cfg.claude_https_proxy
+    return env
+
+
 def run_claude(cfg: Config, block: Block, prompt: str) -> str:
     cwd = workdir(cfg, block)
     cmd = [
@@ -160,15 +169,9 @@ def run_claude(cfg: Config, block: Block, prompt: str) -> str:
     ]
     if cfg.claude_model:
         cmd += ["--model", cfg.claude_model]
-    env = dict(os.environ)
-    if cfg.claude_oauth_token:
-        # Long-lived token from `claude setup-token`; survives where the browser login expires.
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg.claude_oauth_token
-    if cfg.claude_https_proxy:
-        env["HTTPS_PROXY"] = env["HTTP_PROXY"] = cfg.claude_https_proxy
     proc = subprocess.run(
         cmd, cwd=cwd, capture_output=True, text=True,
-        timeout=cfg.compile_timeout_sec, env=env,
+        timeout=cfg.compile_timeout_sec, env=claude_env(cfg),
     )
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip()[-500:] or f"exit {proc.returncode}")

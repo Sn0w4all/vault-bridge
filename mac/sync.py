@@ -1,6 +1,6 @@
 """Daily vault ↔ Telegram sync. Run hourly by launchd with --if-due.
 
-Steps: PULL (TG → Inbox) → PUSH (notes → TG) → COMPILE (Inbox → Wiki) → REPORT.
+Steps: PULL (TG → Inbox) → PUSH (notes → TG) → COMPILE (Inbox → Wiki) → TAGS → REPORT.
 Every step is idempotent, so a failed or interrupted run is simply retried.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ from vault_bridge.compile import CompileStats, compile_all
 from vault_bridge.pull import PullStats, pull
 from vault_bridge.push import PushStats, TooManyChanges, push
 from vault_bridge.state import State
+from vault_bridge.tags import TagStats, tag_all
 from vault_bridge.tunnel import tunnel
 
 HOME = Path.home() / ".vault-bridge"
@@ -42,7 +43,9 @@ def is_due(state: State, run_after_hour: int, now: dt.datetime) -> bool:
     return now.hour >= run_after_hour and (last is None or last < now.date().isoformat())
 
 
-def report(cfg: config_mod.Config, p: PullStats, s: PushStats, c: CompileStats) -> str:
+def report(
+    cfg: config_mod.Config, p: PullStats, s: PushStats, c: CompileStats, t: TagStats | None = None
+) -> str:
     titles = {k: b.title for k, b in cfg.blocks.items()}
     lines = [f"🔄 Синк волта {dt.datetime.now():%d.%m %H:%M}"]
     by_block = ", ".join(f"{titles.get(k, k)} {n}" for k, n in p.per_block.items())
@@ -55,7 +58,23 @@ def report(cfg: config_mod.Config, p: PullStats, s: PushStats, c: CompileStats) 
         lines.append(f"📚 вики «{titles[key]}» {mark} {r.processed} записок{own}{tail}")
     if not c.blocks:
         lines.append("📚 вики: новых записок нет")
+    if t and (t.tagged or t.written or t.added or t.review or t.error):
+        added = f", новые теги: {', '.join(t.added)}" if t.added else ""
+        lines.append(f"🏷 теги: разобрано {t.tagged}, записано {t.written}{added}")
+        if t.review:
+            lines.append(f"🏷 пересмотр: {t.review}")
+        if t.error:
+            lines.append(f"⚠️ теги: {t.error}")
     return "\n".join(lines)
+
+
+def _tags(cfg: config_mod.Config, state: State) -> TagStats:
+    """Tags are a convenience: a failure here must not repeat the whole sync every hour."""
+    try:
+        return tag_all(cfg, state)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("tagging failed")
+        return TagStats(error=str(exc)[:200])
 
 
 @contextlib.contextmanager
@@ -88,7 +107,8 @@ def run(args: argparse.Namespace) -> int:
             p = pull(client, cfg)
             s = push(client, state, cfg, force=args.force_push) if not args.no_push else PushStats()
             c = compile_all(cfg, HOME / "backups", state) if not args.no_compile else CompileStats()
-            text = report(cfg, p, s, c)
+            t = _tags(cfg, state) if not args.no_compile else TagStats()
+            text = report(cfg, p, s, c, t)
             log.info(text)
             client.notify(text)
         state.set("last_success", now.date().isoformat())

@@ -17,7 +17,7 @@
 | Распознавание | VPS, контейнер `stt` | голос в текст (GigaAM), дочерний процесс на каждую запись | `vps/stt/`, `vps/bridge/stt.py` |
 | Напоминания | VPS, внутри бота | разбор текста через Claude Haiku, события Google Calendar | `vps/bridge/reminders.py`, `llm.py`, `gcal.py` |
 | Задачи | VPS, внутри бота | списки с кнопками и дайджест, разбор через Claude Haiku, копии в `TWH/Tasks` | `vps/bridge/tasks.py`, `taskfile.py`, `llm.py` |
-| Веб задач | VPS, контейнер `web`, тот же образ | просмотр и правка обоих списков в браузере, https://antonkz.duckdns.org:9444, вход по паролю. Своих данных нет, задачи меняет через API бота | `vps/web/` |
+| Веб задач | VPS, контейнер `web`, тот же образ | просмотр и правка обоих списков в браузере, https://antonkz.duckdns.org:9444, вход по паролю, иконка вкладки `vps/web/favicon.svg` (индиго, галочка). Своих данных нет, задачи меняет через API бота | `vps/web/` |
 | Запись в волт | VPS, внутри бота | прямая запись заметок в `TWH/Inbox`, включается `VAULT_DIR` | `vps/bridge/vault.py` |
 | Клиент `ob` | VPS, контейнер `vault-sync` | Obsidian Headless, двусторонний обмен папки `TWH` с Obsidian Sync | `vps/vault-sync/` |
 | Синк | Mac, launchd раз в час, работа раз в сутки | COMPILE, TAGS, отчёт в тему «Тех». Запись в волт и отправку заметок делает только бот |  `mac/sync.py`, `mac/vault_bridge/` |

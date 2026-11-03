@@ -41,6 +41,7 @@ def page(title: str, body: str, nav: str = "", csrf: str = "") -> str:
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} · Задачи</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css"></head>
 <body><header><b>Задачи</b><nav>{tabs}</nav></header>
 <main>{body}</main></body></html>"""

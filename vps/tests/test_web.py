@@ -162,6 +162,13 @@ async def test_every_page_needs_a_login(site):
     assert (await site.get("/login")).status == 200
 
 
+async def test_tab_icon_is_public_and_linked_from_pages(site):
+    resp = await site.get("/favicon.svg", allow_redirects=False)
+    assert resp.status == 200 and resp.headers["Content-Type"].startswith("image/svg+xml")
+    assert "<svg" in await resp.text()
+    assert 'rel="icon" type="image/svg+xml" href="/favicon.svg"' in await (await site.get("/login")).text()
+
+
 async def test_wrong_password_then_lockout_even_for_the_right_one(site, monkeypatch):
     for _ in range(Throttle.LIMIT):
         resp = await site.post("/login", data={"password": "nope"}, allow_redirects=False)

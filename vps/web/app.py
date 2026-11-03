@@ -21,7 +21,7 @@ from web.config import WebSettings
 log = structlog.get_logger(__name__)
 
 COOKIE = "vb_session"
-PUBLIC = {"/login", "/style.css", "/favicon.ico"}
+PUBLIC = {"/login", "/style.css", "/favicon.ico", "/favicon.svg"}
 # Where a form may send the browser back to: our own pages only, never a full address.
 _BACK = re.compile(r"^/(work|personal|archive/(work|personal)|task/\d+)$")
 CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
@@ -133,6 +133,10 @@ async def style(_: web.Request) -> web.Response:
 
 async def favicon(_: web.Request) -> web.Response:
     return web.Response(status=204)
+
+
+async def favicon_svg(_: web.Request) -> web.Response:
+    return web.FileResponse(Path(__file__).with_name("favicon.svg"))
 
 
 async def login_page(request: web.Request) -> web.Response:
@@ -251,6 +255,7 @@ def build_app(cfg: WebSettings, secure: bool = True) -> web.Application:
     app.add_routes([
         web.get("/style.css", style),
         web.get("/favicon.ico", favicon),
+        web.get("/favicon.svg", favicon_svg),
         web.get("/login", login_page),
         web.post("/login", login),
         web.post("/logout", logout),

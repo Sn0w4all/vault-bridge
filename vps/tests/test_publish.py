@@ -1,8 +1,6 @@
 import asyncio
 import datetime as dt
-import importlib.util
 import os
-import sys
 import time
 import types
 from pathlib import Path
@@ -246,29 +244,3 @@ async def test_publish_command_is_owners_only(env, monkeypatch):
     monkeypatch.setattr(publish, "publish_once", run)
     await handlers.cmd_publish(message("/publish", user=999), env.bot)
     run.assert_not_awaited()
-
-
-def mac_module(name, stubs=()):
-    path = Path(__file__).resolve().parents[2] / f"mac/vault_bridge/{name}.py"
-    spec = importlib.util.spec_from_file_location(f"mac_{name}", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[f"mac_{name}"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-@pytest.mark.parametrize("text", [
-    "без заголовка\n", "---\ntitle: т\n---\nтекст\n", "---\ntags: [a]\n---\nтекст\n",
-    "---\ntitle: т\ntags:\n  - a\n  - b\nx: 1\n---\nтекст\n", "---\nне закрыт\n", "",
-])
-def test_hash_is_the_same_on_the_mac_and_the_server(text):
-    """Otherwise moving the record would send every note again."""
-    assert frontmatter.content_hash(text) == mac_module("notes").content_hash(text)
-
-
-def test_formatter_copies_stay_identical():
-    root = Path(__file__).resolve().parents[2]
-    for name in ("tg_format.py", "canvas_text.py"):
-        assert (root / "mac/vault_bridge" / name).read_text() == (root / "vps/bridge" / name).read_text()
-
-

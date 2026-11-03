@@ -1,7 +1,8 @@
-"""Daily vault ↔ Telegram sync. Run hourly by launchd with --if-due.
+"""Daily wiki build. Run hourly by launchd with --if-due.
 
-Steps: PULL (TG → Inbox) → PUSH (notes → TG) → COMPILE (Inbox → Wiki) → TAGS → REPORT.
-Every step is idempotent, so a failed or interrupted run is simply retried.
+Steps: COMPILE (Inbox → Wiki) → TAGS → REPORT to the «Тех» topic. The bot itself writes
+Telegram posts into the vault and sends own notes to Telegram. Every step is idempotent,
+so a failed or interrupted run is simply retried.
 """
 from __future__ import annotations
 
@@ -17,8 +18,6 @@ from pathlib import Path
 from vault_bridge import config as config_mod
 from vault_bridge.client import BridgeClient
 from vault_bridge.compile import CompileStats, compile_all
-from vault_bridge.pull import PullStats, pull
-from vault_bridge.push import PushStats, TooManyChanges, push
 from vault_bridge.state import State
 from vault_bridge.tags import TagStats, tag_all
 from vault_bridge.tunnel import tunnel
@@ -43,15 +42,9 @@ def is_due(state: State, run_after_hour: int, now: dt.datetime) -> bool:
     return now.hour >= run_after_hour and (last is None or last < now.date().isoformat())
 
 
-def report(
-    cfg: config_mod.Config, p: PullStats, s: PushStats, c: CompileStats, t: TagStats | None = None
-) -> str:
+def report(cfg: config_mod.Config, c: CompileStats, t: TagStats | None = None) -> str:
     titles = {k: b.title for k, b in cfg.blocks.items()}
     lines = [f"🔄 Синк волта {dt.datetime.now():%d.%m %H:%M}"]
-    by_block = ", ".join(f"{titles.get(k, k)} {n}" for k, n in p.per_block.items())
-    lines.append(f"📥 из TG в волт: {p.notes}" + (f" ({by_block})" if by_block else ""))
-    if cfg.push_enabled:
-        lines.append(f"📤 из волта в TG: {s.sent} новых, {s.edited} правок")
     for key, r in c.blocks.items():
         mark = "✅" if not r.error else "⚠️"
         tail = f", осталось {r.remaining}: {r.error}" if r.error else ""
@@ -95,22 +88,14 @@ def run(args: argparse.Namespace) -> int:
     if args.if_due and not is_due(state, cfg.run_after_hour, now):
         return 0
 
-    if args.baseline:
-        push(None, state, cfg, baseline=True)
-        log.info("baseline recorded; nothing sent")
-        return 0
-
     client: BridgeClient | None = None
     try:
         with _api(cfg) as url:
             client = BridgeClient(url, cfg.api_token)
             client.health()
-            p = pull(client, cfg)
-            pushing = cfg.push_enabled and not args.no_push
-            s = push(client, state, cfg, force=args.force_push) if pushing else PushStats()
             c = compile_all(cfg, HOME / "backups", state) if not args.no_compile else CompileStats()
             t = _tags(cfg, state) if not args.no_compile else TagStats()
-            text = report(cfg, p, s, c, t)
+            text = report(cfg, c, t)
             log.info(text)
             client.notify(text)
         state.set("last_success", now.date().isoformat())
@@ -120,8 +105,6 @@ def run(args: argparse.Namespace) -> int:
         # One error report per day: launchd retries hourly, no need to spam the topic.
         if client is not None and state.get("last_error_day") != now.date().isoformat():
             msg = f"❌ Синк волта упал: {type(exc).__name__}: {exc}"
-            if isinstance(exc, TooManyChanges):
-                msg = f"⏸ Синк волта остановлен: {exc}"
             with contextlib.suppress(Exception):
                 client.notify(msg[:3500])
                 state.set("last_error_day", now.date().isoformat())
@@ -136,9 +119,6 @@ def main() -> int:
     ap.add_argument("--config", default=str(Path(__file__).with_name("config.toml")))
     ap.add_argument("--if-due", action="store_true", help="run only if today's sync hasn't succeeded yet")
     ap.add_argument("--once", action="store_true", help="run now regardless of schedule (default)")
-    ap.add_argument("--baseline", action="store_true", help="mark all current notes as already sent")
-    ap.add_argument("--force-push", action="store_true", help="ignore max_push_per_run")
-    ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--no-compile", action="store_true")
     args = ap.parse_args()
 

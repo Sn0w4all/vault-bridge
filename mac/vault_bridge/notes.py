@@ -1,11 +1,16 @@
-"""Frontmatter and atomic-write helpers shared by pull/push/compile."""
+"""Frontmatter, note listing and atomic-write helpers shared by compile and tags."""
 from __future__ import annotations
 
 import hashlib
 import os
 import re
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # the server's tests load this file on its own
+    from vault_bridge.config import Config
 
 
 def split_frontmatter(text: str) -> tuple[dict[str, str], str]:
@@ -76,6 +81,30 @@ def set_tags(text: str, tags: list[str]) -> str:
     if bare.startswith("---\n") and (end := bare.find("\n---", 4)) != -1:
         return f"{bare[:end]}\n{line}{bare[end:]}"
     return f"---\n{line}\n---\n{bare}"
+
+
+def _excluded(rel: Path, cfg: Config) -> bool:
+    parts = rel.parts
+    return any(p.startswith(".") for p in parts) or any(
+        rel.as_posix() == ex or rel.as_posix().startswith(ex.rstrip("/") + "/") for ex in cfg.exclude
+    )
+
+
+def iter_notes(cfg: Config) -> Iterator[tuple[str, Path]]:
+    """(block, absolute path) for every own note and canvas, oldest first."""
+    found: list[tuple[float, str, Path]] = []
+    for key, block in cfg.blocks.items():
+        root = cfg.vault / block.folder
+        if not root.is_dir():
+            continue
+        for p in root.rglob("*"):
+            if p.suffix not in (".md", ".canvas") or not p.is_file():
+                continue
+            if _excluded(p.relative_to(cfg.vault), cfg):
+                continue
+            found.append((p.stat().st_mtime, key, p))
+    for _, key, p in sorted(found):
+        yield key, p
 
 
 def atomic_write(path: Path, data: bytes | str) -> None:

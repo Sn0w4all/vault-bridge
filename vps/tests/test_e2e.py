@@ -13,7 +13,6 @@ import shutil
 import sqlite3
 import sys
 import time
-import types
 from collections.abc import AsyncGenerator
 from html.parser import HTMLParser
 from pathlib import Path
@@ -678,49 +677,37 @@ async def test_crash_between_writing_and_marking_writes_the_same_file_again(writ
     assert writing.tg.reactions(5) == ["✍", "👌"]
 
 
-def mac_pull(monkeypatch) -> Any:
-    """The Mac's note builder, without the packages only the Mac has."""
-    path = Path(__file__).resolve().parents[2] / "mac/vault_bridge/pull.py"
-    stubs = {"client": "BridgeClient", "config": "Config", "notes": "atomic_write"}
-    monkeypatch.setitem(sys.modules, "vault_bridge", types.ModuleType("vault_bridge"))
-    for name, attr in stubs.items():
-        stub = types.ModuleType(f"vault_bridge.{name}")
-        setattr(stub, attr, object)
-        monkeypatch.setitem(sys.modules, f"vault_bridge.{name}", stub)
-    spec = importlib.util.spec_from_file_location("mac_pull", path)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, "mac_pull", module)
-    spec.loader.exec_module(module)
-    return module
-
-
 def record(msg_id=5, md="текст", deleted=False, files=(), edited=None):
     return {"msg_id": msg_id, "md": md, "deleted": deleted, "files": list(files), "edited_at": edited,
             "created_at": "2026-10-31T22:30:00+00:00", "link": f"https://t.me/c/777/{msg_id}"}
 
 
-@pytest.mark.parametrize("records", [
-    [record()],
-    [record(edited="2026-11-01T06:00:00+00:00")],
-    [record(deleted=True)],
-    [record(8, "второй"), record(7, "первый")],
-    [record(files=[{"name": "5_a.jpg", "size": 10, "status": "ok"}])],
-    [record(md="", files=[{"name": "5_b.pdf", "size": 30 << 20, "status": "too_big"}])],
-    [record(files=[{"name": "5_c.jpg", "size": 10, "status": "missing"}])],
-    [record(files=[{"name": "5_d.jpg", "size": 10, "status": "pending"}])],
-])
-def test_bot_and_mac_build_identical_notes(monkeypatch, records):
-    """After the switch the bot rewrites notes the Mac wrote: a difference makes duplicates."""
-    monkeypatch.setenv("TZ", settings.tz)
-    time.tzset()
-    try:
-        mac = mac_pull(monkeypatch)
-        assert vault.note_filename(records) == mac.note_filename(records)
-        assert vault.build_note("work", records) == mac.build_note("work", records)
-    finally:
-        monkeypatch.delenv("TZ")
-        time.tzset()
+def test_note_text_keeps_the_format_the_mac_wrote():
+    """The bot rewrites notes the Mac wrote: another layout would make every note a change."""
+    records = [
+        record(8, "второй", edited="2026-11-01T06:00:00+00:00", files=[
+            {"name": "8_c.jpg", "size": 10, "status": "missing"},
+            {"name": "8_d.jpg", "size": 10, "status": "pending"}]),
+        record(7, "первый", files=[
+            {"name": "7_a.jpg", "size": 10, "status": "ok"},
+            {"name": "7_b.pdf", "size": 30 << 20, "status": "too_big"}]),
+    ]
+    assert vault.note_filename(records) == "2026-11-01_7.md"
+    assert vault.build_note("work", records) == (
+        "---\nsource: tg\nblock: work\ntg_msg_ids: [7, 8]\ntg_link: https://t.me/c/777/7\n"
+        "created: 2026-11-01T01:30:00+03:00\nedited: 2026-11-01T09:00:00+03:00\n"
+        "deleted: false\ncompiled: false\n---\n"
+        "первый\n\n![[7_a.jpg]]\n\n"
+        "> ⚠️ Файл `7_b.pdf` (30 МБ) больше лимита бота, лежит только в TG: [открыть](https://t.me/c/777/7)\n\n"
+        "второй\n\n"
+        "> ⚠️ Файл `8_c.jpg` потерян на сервере, оригинал в TG: [открыть](https://t.me/c/777/8)\n\n"
+        "> ⏳ Файл `8_d.jpg` ещё не скачан, появится после следующего синка.\n"
+    )
+    assert vault.build_note("work", [record(deleted=True)]) == (
+        "---\nsource: tg\nblock: work\ntg_msg_ids: [5]\ntg_link: https://t.me/c/777/5\n"
+        "created: 2026-11-01T01:30:00+03:00\ndeleted: true\ncompiled: false\n---\n"
+        "Удалено в Telegram.\n"
+    )
 
 
 # --- the bot sends own notes (docs/migration-plan.md, stage 3) ----------------------------

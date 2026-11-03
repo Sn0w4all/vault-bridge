@@ -1,10 +1,9 @@
 """Own notes in the vault → their Telegram topics, once a day. Stage 3 of the migration.
 
-The same job as `mac/vault_bridge/push.py`, on the server, so notes reach Telegram with the
-Mac switched off. The record of what Telegram has is saved after every accepted message, so
-a crash costs at most one duplicate part. A changed note edits its messages in place. Tags do
-not count as a change. Off until PUBLISH_NOTES is set: the record must be moved here first,
-or every note would be sent again.
+This job moved here from the Mac, so notes reach Telegram with the Mac switched off. The
+record of what Telegram has is saved after every accepted message, so a crash costs at most
+one duplicate part. A changed note edits its messages in place. Tags do not count as a
+change. Off until PUBLISH_NOTES is set.
 """
 from __future__ import annotations
 

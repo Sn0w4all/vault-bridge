@@ -12,7 +12,11 @@ profiles=()
 grep -q '^WEB_PASSWORD_HASH=.' .env && profiles=(--profile web)
 
 echo "$(ts) building + starting…"
-docker compose -p vault-bridge "${profiles[@]}" up -d --build
+docker compose -p vault-bridge ${profiles[@]+"${profiles[@]}"} up -d --build
+# The web runs the image just built, but compose recreates only what it built itself.
+if [ ${#profiles[@]} -gt 0 ]; then
+  docker compose -p vault-bridge ${profiles[@]+"${profiles[@]}"} up -d --no-deps --force-recreate web
+fi
 
 sleep 5
 echo "--- recent logs ---"

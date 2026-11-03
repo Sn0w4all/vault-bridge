@@ -1,4 +1,7 @@
+# Settings, their rollback copies and keys reach containers only through compose.
 .env
+.env.*
+secrets/
 data/
 .venv/
 tests/

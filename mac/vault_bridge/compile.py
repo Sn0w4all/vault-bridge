@@ -17,8 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vault_bridge.config import Block, Config
-from vault_bridge.notes import content_hash, split_frontmatter
-from vault_bridge.push import iter_notes
+from vault_bridge.notes import content_hash, iter_notes, split_frontmatter
 from vault_bridge.state import State
 
 log = logging.getLogger(__name__)

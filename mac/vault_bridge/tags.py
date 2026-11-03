@@ -26,8 +26,7 @@ from typing import Any, Callable
 
 from vault_bridge.compile import claude_env
 from vault_bridge.config import Config
-from vault_bridge.notes import atomic_write, get_tags, set_tags, split_frontmatter
-from vault_bridge.push import iter_notes
+from vault_bridge.notes import atomic_write, get_tags, iter_notes, set_tags, split_frontmatter
 from vault_bridge.state import State, TagEntry
 
 log = logging.getLogger(__name__)

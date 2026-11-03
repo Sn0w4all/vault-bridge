@@ -8,12 +8,10 @@ from dataclasses import replace
 import pytest
 
 import sync
-from vault_bridge import compile as comp, push as push_mod, tags
+from vault_bridge import compile as comp, tags
 from vault_bridge.notes import content_hash, get_tags, set_tags, strip_tags
-from vault_bridge.push import push
 from vault_bridge.tags import MAX_TAGS, Book, tag_all
 
-from conftest import FakeClient
 
 DAY = dt.date(2026, 11, 2)
 PLAIN = "Встреча по бюджету.\n"
@@ -230,26 +228,23 @@ def test_changed_text_goes_back_to_the_model(env):
     assert "бюджет" in get_tags(note.read_text()) and len(model.calls) == 2
 
 
-def test_tagging_causes_no_telegram_edit_and_no_wiki_rebuild(env):
+def test_tagging_changes_no_hash_and_causes_no_wiki_rebuild(env):
+    """The bot sends a note again when its hash changes, the wiki rebuilds on the same hash."""
     cfg, state = env
-    write(cfg, "Work/a.md", "Без заголовка про кц\n")
-    write(cfg, "Work/b.md", "---\ntitle: т\n---\nС заголовком про кц\n")
-    client = FakeClient()
-    push(client, state, cfg)
+    a = write(cfg, "Work/a.md", "Без заголовка про кц\n")
+    b = write(cfg, "Work/b.md", "---\ntitle: т\n---\nС заголовком про кц\n")
+    before = {p: content_hash(p.read_text()) for p in (a, b)}
     block = cfg.blocks["work"]
     for path, digest in comp.own_changes(cfg, state, block)[0].items():
         state.save_wiki_source(path, "work", digest)
-    sent = len(client.sent)
 
     assert tag_all(cfg, state, Model(KC), DAY).written == 2
-    push(client, state, cfg)
-    assert client.edits == [] and len(client.sent) == sent
+    assert {p: content_hash(p.read_text()) for p in (a, b)} == before
     assert comp.own_changes(cfg, state, block) == ({}, [])
 
-    write(cfg, "Work/a.md", (cfg.vault / "Work/a.md").read_text() + "новая строка\n")
-    push(client, state, cfg)
-    assert len(client.edits) == 1 and len(comp.own_changes(cfg, state, block)[0]) == 1
-
+    write(cfg, "Work/a.md", a.read_text() + "новая строка\n")
+    assert content_hash(a.read_text()) != before[a]
+    assert len(comp.own_changes(cfg, state, block)[0]) == 1
 
 def test_wiki_prompt_no_longer_asks_for_tags():
     template = comp.PROMPT.read_text(encoding="utf-8")
@@ -445,11 +440,9 @@ def test_crash_in_tagging_does_not_fail_the_sync(env, monkeypatch):
 
 def test_report_mentions_tags_only_when_something_happened(cfg):
     from vault_bridge.compile import CompileStats
-    from vault_bridge.pull import PullStats
-    from vault_bridge.push import PushStats
 
-    quiet = sync.report(cfg, PullStats(), PushStats(), CompileStats(), tags.TagStats())
-    busy = sync.report(cfg, PullStats(), PushStats(), CompileStats(),
+    quiet = sync.report(cfg, CompileStats(), tags.TagStats())
+    busy = sync.report(cfg, CompileStats(),
                        tags.TagStats(tagged=3, written=2, added=["т"], review="ок", error="сбой"))
     assert "🏷" not in quiet
     assert "разобрано 3, записано 2, новые теги: т" in busy and "пересмотр: ок" in busy and "сбой" in busy

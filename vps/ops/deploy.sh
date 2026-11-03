@@ -7,8 +7,12 @@ ts() { date -u +%FT%TZ; }
 
 docker image tag vault-bridge-bridge:latest vault-bridge-bridge:prev 2>/dev/null || true
 
+# The web starts once ops/web-setup.sh has put its password into .env.
+profiles=()
+grep -q '^WEB_PASSWORD_HASH=.' .env && profiles=(--profile web)
+
 echo "$(ts) building + starting…"
-docker compose -p vault-bridge up -d --build
+docker compose -p vault-bridge "${profiles[@]}" up -d --build
 
 sleep 5
 echo "--- recent logs ---"

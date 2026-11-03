@@ -124,6 +124,10 @@ def problems(status: dict[str, str] | None) -> list[str]:
         found.append("контейнер stt остановлен")
     if status.get("vault_sync", "true") != "true":
         found.append("контейнер vault-sync остановлен")
+    if status.get("web", "true") != "true":
+        found.append("контейнер web остановлен")
+    elif status.get("web_https", "200") != "200":
+        found.append(f"веб задач не отвечает (код {status['web_https']})")
     if status.get("api") != "200":
         found.append(f"API бота не отвечает (код {status.get('api', 'нет')})")
     free = status.get("disk_free_mb", "")

@@ -430,10 +430,10 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>Vault Bridge — схемы C4 и сценарии</h1><p class="am-sub">Структура системы и последовательность шагов в каждом сценарии</p><div class="am-head-meta"><span><b>date</b>03.11.2026</span><span><b>status</b>перенос завершён, шаги А и Б трекера включены</span></div><div class="am-intro am-md"><div class="am-md"><p>Сначала идут две схемы C4: система целиком и программы внутри неё. Затем для каждого сценария показана sequence-диаграмма: кто и в каком порядке обменивается сообщениями. Подробное описание: <a href="architecture.md">architecture.md</a>.</p>
+<header class="am-head"><h1>Vault Bridge — схемы C4 и сценарии</h1><p class="am-sub">Структура системы и последовательность шагов в каждом сценарии</p><div class="am-head-meta"><span><b>date</b>03.11.2026</span><span><b>status</b>перенос завершён, шаги А и Б трекера включены, шаг В (веб) включён</span></div><div class="am-intro am-md"><div class="am-md"><p>Сначала идут две схемы C4: система целиком и программы внутри неё. Затем для каждого сценария показана sequence-диаграмма: кто и в каком порядке обменивается сообщениями. Подробное описание: <a href="architecture.md">architecture.md</a>.</p>
 </div></div></header>
 <div class="am-doc-layout">
-<nav class="am-toc" aria-label="目录"><a href="#panel-A">A · C4, уровень 1. Контекст системы</a><a href="#panel-B">B · C4, уровень 2. Контейнеры</a><a href="#panel-C">C · Сценарий 1. Сохранить мысль, ссылку или файл</a><a href="#panel-D">D · Сценарий 2. Сборка вики</a><a href="#panel-E">E · Сценарий 3. Опубликовать заметку из Obsidian</a><a href="#panel-F">F · Сценарий 4. Продиктовать</a><a href="#panel-G">G · Сценарий 5. Поставить напоминание</a><a href="#panel-H">H · Сценарий 6. Исправить или удалить напоминание</a><a href="#panel-I">I · Сценарий 7. Удалить запись</a><a href="#panel-J">J · Сценарий 8. Узнать состояние</a><a href="#panel-K">K · Сценарий 9. Завести задачу</a><a href="#panel-L">L · Сценарий 10. Закрыть или перенести задачу</a><a href="#panel-M">M · Сценарий 11. Посмотреть список</a><a href="#panel-N">N · Сценарий 12. Получить план на день</a><a href="#panel-O">O · Сценарий 13. Теги</a><a href="#panel-P">P · Сценарий 14. Задачи в Obsidian</a></nav><div class="am-doc-body">
+<nav class="am-toc" aria-label="目录"><a href="#panel-A">A · C4, уровень 1. Контекст системы</a><a href="#panel-B">B · C4, уровень 2. Контейнеры</a><a href="#panel-C">C · Сценарий 1. Сохранить мысль, ссылку или файл</a><a href="#panel-D">D · Сценарий 2. Сборка вики</a><a href="#panel-E">E · Сценарий 3. Опубликовать заметку из Obsidian</a><a href="#panel-F">F · Сценарий 4. Продиктовать</a><a href="#panel-G">G · Сценарий 5. Поставить напоминание</a><a href="#panel-H">H · Сценарий 6. Исправить или удалить напоминание</a><a href="#panel-I">I · Сценарий 7. Удалить запись</a><a href="#panel-J">J · Сценарий 8. Узнать состояние</a><a href="#panel-K">K · Сценарий 9. Завести задачу</a><a href="#panel-L">L · Сценарий 10. Закрыть или перенести задачу</a><a href="#panel-M">M · Сценарий 11. Посмотреть список</a><a href="#panel-N">N · Сценарий 12. Получить план на день</a><a href="#panel-O">O · Сценарий 13. Теги</a><a href="#panel-P">P · Сценарий 14. Задачи в Obsidian</a><a href="#panel-Q">Q · Сценарий 15. Задачи в браузере</a></nav><div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>C4, уровень 1. Контекст системы</h2><span class="am-panel-meta">кто пользуется и с чем связана</span></header>
 <div class="am-panel-body"><style>
@@ -466,12 +466,12 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 </section>
 <section class="am-panel" id="panel-B">
 <header class="am-panel-head"><span class="am-panel-id">B</span><h2>C4, уровень 2. Контейнеры</h2><span class="am-panel-meta">какие программы где запущены</span></header>
-<div class="am-panel-body"><svg class="c4" viewBox="0 0 680 540" role="img" aria-label="На VPS работают бот, распознавание, папка TWH и клиент ob. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian">
+<div class="am-panel-body"><svg class="c4" viewBox="0 0 680 590" role="img" aria-label="На VPS работают бот, распознавание, папка TWH, клиент ob и веб задач, который ходит в API бота. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian">
 <g class="g"><rect x="40" y="24" width="130" height="50" rx="8"/><text class="th" x="105" y="40">Telegram</text><text class="ts" x="105" y="58">Темы группы</text></g>
 <g class="g"><rect x="190" y="24" width="130" height="50" rx="8"/><text class="th" x="255" y="40">Anthropic API</text><text class="ts" x="255" y="58">Модель Haiku</text></g>
 <g class="g"><rect x="340" y="24" width="130" height="50" rx="8"/><text class="th" x="405" y="40">Google Calendar</text><text class="ts" x="405" y="58">События</text></g>
 <g class="g"><rect x="490" y="24" width="130" height="50" rx="8"/><text class="th" x="555" y="40">Obsidian Sync</text><text class="ts" x="555" y="58">Облако волта</text></g>
-<rect x="40" y="112" width="600" height="152" rx="12" class="b"/>
+<rect x="40" y="112" width="600" height="202" rx="12" class="b"/>
 <text class="th left" x="380" y="134">KZ VPS, Docker</text>
 <path d="M105 76 L105 150" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
 <path d="M180 150 L180 88 L255 88 L255 76" class="a" marker-end="url(#m)"/>
@@ -484,23 +484,25 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <line x1="210" y1="180" x2="233" y2="180" class="a" marker-end="url(#m)"/>
 <line x1="500" y1="180" x2="518" y2="180" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
 <path d="M170 208 L170 226 L440 226 L440 210" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
-<path d="M414 330 L414 242 L150 242 L150 210" class="a" marker-end="url(#m)"/>
-<path d="M268 330 L268 266" class="c" marker-end="url(#m)"/>
-<rect x="40" y="296" width="600" height="112" rx="12" class="b"/>
-<text class="th left" x="300" y="314">Mac</text>
-<g class="t"><rect x="56" y="330" width="132" height="56" rx="8"/><text class="th" x="122" y="348">Клиент Telegram</text><text class="ts" x="122" y="368">Приложение</text></g>
-<g class="p"><rect x="202" y="330" width="132" height="56" rx="8"/><text class="th" x="268" y="348">Контроль</text><text class="ts" x="268" y="368">Проверки, снимки</text></g>
-<g class="p"><rect x="348" y="330" width="132" height="56" rx="8"/><text class="th" x="414" y="348">Синк и вики</text><text class="ts" x="414" y="368">launchd, claude -p</text></g>
-<g class="t"><rect x="494" y="330" width="132" height="56" rx="8"/><text class="th" x="560" y="348">Obsidian</text><text class="ts" x="560" y="368">Волт, редактор</text></g>
-<line x1="482" y1="358" x2="492" y2="358" class="a"/>
-<rect x="40" y="428" width="600" height="96" rx="12" class="b"/>
-<text class="th left" x="316" y="476">iPhone</text>
-<g class="t"><rect x="56" y="448" width="170" height="56" rx="8"/><text class="th" x="141" y="466">Клиент Telegram</text><text class="ts" x="141" y="486">Приложение</text></g>
-<g class="t"><rect x="454" y="448" width="172" height="56" rx="8"/><text class="th" x="540" y="466">Obsidian</text><text class="ts" x="540" y="486">Волт, редактор</text></g>
-<path d="M38 49 L20 49 L20 476 L54 476" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
-<path d="M20 358 L54 358" class="a" marker-end="url(#m)"/>
-<path d="M622 49 L660 49 L660 476 L628 476" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
-<path d="M660 358 L628 358" class="a" marker-end="url(#m)"/>
+<path d="M414 380 L414 242 L150 242 L150 210" class="a" marker-end="url(#m)"/>
+<g class="p"><rect x="470" y="262" width="155" height="44" rx="8"/><text class="th" x="547" y="276">Веб задач</text><text class="ts" x="547" y="294">HTTPS 9444, пароль</text></g>
+<path d="M470 284 L430 284 L430 242" class="a" marker-end="url(#m)"/>
+<path d="M268 380 L268 266" class="c" marker-end="url(#m)"/>
+<rect x="40" y="346" width="600" height="112" rx="12" class="b"/>
+<text class="th left" x="300" y="364">Mac</text>
+<g class="t"><rect x="56" y="380" width="132" height="56" rx="8"/><text class="th" x="122" y="398">Клиент Telegram</text><text class="ts" x="122" y="418">Приложение</text></g>
+<g class="p"><rect x="202" y="380" width="132" height="56" rx="8"/><text class="th" x="268" y="398">Контроль</text><text class="ts" x="268" y="418">Проверки, снимки</text></g>
+<g class="p"><rect x="348" y="380" width="132" height="56" rx="8"/><text class="th" x="414" y="398">Синк и вики</text><text class="ts" x="414" y="418">launchd, claude -p</text></g>
+<g class="t"><rect x="494" y="380" width="132" height="56" rx="8"/><text class="th" x="560" y="398">Obsidian</text><text class="ts" x="560" y="418">Волт, редактор</text></g>
+<line x1="482" y1="408" x2="492" y2="408" class="a"/>
+<rect x="40" y="478" width="600" height="96" rx="12" class="b"/>
+<text class="th left" x="316" y="526">iPhone</text>
+<g class="t"><rect x="56" y="498" width="170" height="56" rx="8"/><text class="th" x="141" y="516">Клиент Telegram</text><text class="ts" x="141" y="536">Приложение</text></g>
+<g class="t"><rect x="454" y="498" width="172" height="56" rx="8"/><text class="th" x="540" y="516">Obsidian</text><text class="ts" x="540" y="536">Волт, редактор</text></g>
+<path d="M38 49 L20 49 L20 526 L54 526" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M20 408 L54 408" class="a" marker-end="url(#m)"/>
+<path d="M622 49 L660 49 L660 526 L628 526" class="a" marker-start="url(#m)" marker-end="url(#m)"/>
+<path d="M660 408 L628 408" class="a" marker-end="url(#m)"/>
 </svg>
 <div class="c4key"><span>Бирюзовый: приложения на устройствах</span><span>Фиолетовый: части системы</span><span>Серый: внешние сервисы</span><span>Пунктирная рамка: машина</span><span>Пунктирная линия: контроль</span></div></div>
 </section>
@@ -560,17 +562,21 @@ html[data-theme="shadcn"] .am-kv { border-color: var(--line); border-radius: var
 <header class="am-panel-head"><span class="am-panel-id">P</span><h2>Сценарий 14. Задачи в Obsidian</h2><span class="am-panel-meta">TWH/Tasks, раз в 30 секунд</span></header>
 <div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 904 726" width="904" height="726" role="img" aria-label="时序图：Вы、Obsidian、Бот、База" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am14-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="722"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="296.5" y1="42" x2="296.5" y2="722"/><rect class="am-actor" x="254.5" y="8" width="84" height="34" rx="2"/><text x="296.5" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Obsidian</text><line class="am-lifeline" x1="545.2" y1="42" x2="545.2" y2="722"/><rect class="am-actor" x="503.2" y="8" width="84" height="34" rx="2"/><text x="545.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="850" y1="42" x2="850" y2="722"/><rect class="am-actor" x="808" y="8" width="84" height="34" rx="2"/><text x="850" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><text x="697.6" y="70" text-anchor="middle">открытые и ждущие задачи</text><path class="am-edge" d="M545.2,80 L848,80" marker-end="url(#am14-arrow)"/><text x="420.8" y="110" text-anchor="middle">переписать Работа.md и Личное.md</text><path class="am-edge" d="M545.2,120 L298.5,120" marker-end="url(#am14-arrow)"/><rect class="am-note" x="276.5" y="144" width="288.7" height="44" rx="2"/><text x="420.8" y="158" text-anchor="middle" dominant-baseline="central" font-size="12">закрытые уходят из файла и остаются</text><text x="420.8" y="174" text-anchor="middle" dominant-baseline="central" font-size="12">в базе</text><line class="am-lifeline" x1="12" y1="214" x2="892" y2="214"/><rect class="am-actor" x="389.1" y="204" width="125.8" height="20" rx="2"/><text x="452" y="214" text-anchor="middle" dominant-baseline="central" font-size="12">правка в Obsidian</text><text x="175.2" y="244" text-anchor="middle">галочка, срок, строка удалена или</text><text x="175.2" y="260" text-anchor="middle">дописана</text><path class="am-edge" d="M54,270 L294.5,270" marker-end="url(#am14-arrow)"/><text x="420.8" y="300" text-anchor="middle">файл через Sync и ob</text><path class="am-edge" d="M296.5,310 L543.2,310" marker-end="url(#am14-arrow)"/><text x="585.2" y="338" dominant-baseline="central">сравнить с тем, что писал последним</text><path class="am-edge" d="M545.2,334 H575.2 V354 H547.2" marker-end="url(#am14-arrow)"/><text x="697.6" y="388" text-anchor="middle">изменить задачу, новой строке</text><text x="697.6" y="404" text-anchor="middle">выдать номер</text><path class="am-edge" d="M545.2,414 L848,414" marker-end="url(#am14-arrow)"/><text x="299.6" y="444" text-anchor="middle">карточка в Telegram обновлена или</text><text x="299.6" y="460" text-anchor="middle">новая</text><path class="am-edge am-edge--dashed" d="M545.2,470 L56,470" marker-end="url(#am14-arrow)"/><text x="420.8" y="500" text-anchor="middle">переписать файл с номерами</text><path class="am-edge" d="M545.2,510 L298.5,510" marker-end="url(#am14-arrow)"/><line class="am-lifeline" x1="12" y1="544" x2="892" y2="544"/><rect class="am-actor" x="383.1" y="534" width="137.8" height="20" rx="2"/><text x="452" y="544" text-anchor="middle" dominant-baseline="central" font-size="12">сбой синхронизации</text><text x="420.8" y="574" text-anchor="middle">пропало больше половины строк или</text><text x="420.8" y="590" text-anchor="middle">весь файл</text><path class="am-edge" d="M296.5,600 L543.2,600" marker-end="url(#am14-arrow)"/><text x="420.8" y="630" text-anchor="middle">восстановить из базы, ничего не</text><text x="420.8" y="646" text-anchor="middle">убирать</text><path class="am-edge" d="M545.2,656 L298.5,656" marker-end="url(#am14-arrow)"/><text x="299.6" y="686" text-anchor="middle">сообщение в Тех</text><path class="am-edge am-edge--dashed" d="M545.2,696 L56,696" marker-end="url(#am14-arrow)"/></svg></figure></div>
 </section>
+<section class="am-panel" id="panel-Q">
+<header class="am-panel-head"><span class="am-panel-id">Q</span><h2>Сценарий 15. Задачи в браузере</h2><span class="am-panel-meta">https://antonkz.duckdns.org:9444</span></header>
+<div class="am-panel-body"><figure class="am-diagram am-seq"><svg viewBox="0 0 888 846" width="888" height="846" role="img" aria-label="时序图：Вы、Веб、Бот、База" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am15-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><line class="am-lifeline" x1="54" y1="42" x2="54" y2="842"/><rect class="am-actor" x="12" y="8" width="84" height="34" rx="2"/><text x="54" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Вы</text><line class="am-lifeline" x1="310.8" y1="42" x2="310.8" y2="842"/><rect class="am-actor" x="268.8" y="8" width="84" height="34" rx="2"/><text x="310.8" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Веб</text><line class="am-lifeline" x1="592.2" y1="42" x2="592.2" y2="842"/><rect class="am-actor" x="550.2" y="8" width="84" height="34" rx="2"/><text x="592.2" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">Бот</text><line class="am-lifeline" x1="833.6" y1="42" x2="833.6" y2="842"/><rect class="am-actor" x="791.6" y="8" width="84" height="34" rx="2"/><text x="833.6" y="25" text-anchor="middle" dominant-baseline="central" font-weight="600">База</text><text x="182.4" y="70" text-anchor="middle">пароль</text><path class="am-edge" d="M54,80 L308.8,80" marker-end="url(#am15-arrow)"/><text x="182.4" y="110" text-anchor="middle">cookie на 30 дней</text><path class="am-edge am-edge--dashed" d="M310.8,120 L56,120" marker-end="url(#am15-arrow)"/><rect class="am-note" x="34" y="144" width="296.8" height="44" rx="2"/><text x="182.4" y="158" text-anchor="middle" dominant-baseline="central" font-size="12">пять неверных паролей закрывают</text><text x="182.4" y="174" text-anchor="middle" dominant-baseline="central" font-size="12">вход на 15 минут</text><text x="182.4" y="210" text-anchor="middle">открыть Работа, Личное или Архив</text><path class="am-edge" d="M54,220 L308.8,220" marker-end="url(#am15-arrow)"/><text x="451.5" y="250" text-anchor="middle">GET /tasks, ключ только для задач</text><path class="am-edge" d="M310.8,260 L590.2,260" marker-end="url(#am15-arrow)"/><text x="712.9" y="290" text-anchor="middle">открытые, ждущие или закрытые</text><text x="712.9" y="306" text-anchor="middle">задачи</text><path class="am-edge" d="M592.2,316 L831.6,316" marker-end="url(#am15-arrow)"/><text x="182.4" y="346" text-anchor="middle">список по разделам</text><path class="am-edge am-edge--dashed" d="M310.8,356 L56,356" marker-end="url(#am15-arrow)"/><line class="am-lifeline" x1="12" y1="390" x2="875.6" y2="390"/><rect class="am-actor" x="379.8" y="380" width="128" height="20" rx="2"/><text x="443.8" y="390" text-anchor="middle" dominant-baseline="central" font-size="12">кнопка или правка</text><text x="182.4" y="420" text-anchor="middle">кнопка, страница задачи или новая</text><text x="182.4" y="436" text-anchor="middle">задача</text><path class="am-edge" d="M54,446 L308.8,446" marker-end="url(#am15-arrow)"/><text x="350.8" y="474" dominant-baseline="central">проверить сессию, CSRF-токен и</text><text x="350.8" y="490" dominant-baseline="central">Origin</text><path class="am-edge" d="M310.8,470 H340.8 V490 H312.8" marker-end="url(#am15-arrow)"/><text x="451.5" y="536" text-anchor="middle">POST /tasks</text><path class="am-edge" d="M310.8,546 L590.2,546" marker-end="url(#am15-arrow)"/><text x="712.9" y="576" text-anchor="middle">изменить задачу под замком задач</text><path class="am-edge" d="M592.2,586 L831.6,586" marker-end="url(#am15-arrow)"/><text x="323.1" y="616" text-anchor="middle">карточка в Telegram</text><path class="am-edge am-edge--dashed" d="M592.2,626 L56,626" marker-end="url(#am15-arrow)"/><text x="182.4" y="656" text-anchor="middle">список заново</text><path class="am-edge am-edge--dashed" d="M310.8,666 L56,666" marker-end="url(#am15-arrow)"/><rect class="am-note" x="572.2" y="690" width="281.4" height="44" rx="2"/><text x="712.9" y="704" text-anchor="middle" dominant-baseline="central" font-size="12">файл в Obsidian перепишется через</text><text x="712.9" y="720" text-anchor="middle" dominant-baseline="central" font-size="12">30 секунд</text><line class="am-lifeline" x1="12" y1="760" x2="875.6" y2="760"/><rect class="am-actor" x="388.3" y="750" width="111" height="20" rx="2"/><text x="443.8" y="760" text-anchor="middle" dominant-baseline="central" font-size="12">бот недоступен</text><text x="182.4" y="790" text-anchor="middle">страница Бот не отвечает, ничего не</text><text x="182.4" y="806" text-anchor="middle">изменено</text><path class="am-edge am-edge--dashed" d="M310.8,816 L56,816" marker-end="url(#am15-arrow)"/></svg></figure></div>
+</section>
 </div>
 </div>
 </main>
-<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-03 11:18</footer>
+<footer class="am-colophon">Generated by Answer me with HTML 0.2.2 · 2026-11-03 16:09</footer>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 template: doc
 theme: blueprint
 title: Vault Bridge — схемы C4 и сценарии
 subtitle: Структура системы и последовательность шагов в каждом сценарии
 date: 03.11.2026
-status: перенос завершён, шаги А и Б трекера включены
+status: перенос завершён, шаги А и Б трекера включены, шаг В (веб) включён
 ---
 Сначала идут две схемы C4: система целиком и программы внутри неё. Затем для каждого сценария показана sequence-диаграмма: кто и в каком порядке обменивается сообщениями. Подробное описание: [architecture.md](architecture.md).
 
@@ -607,12 +613,12 @@ status: перенос завершён, шаги А и Б трекера вкл
 
 ## C4, уровень 2. Контейнеры {meta=&quot;какие программы где запущены&quot;}
 ```html
-&lt;svg class=&quot;c4&quot; viewBox=&quot;0 0 680 540&quot; role=&quot;img&quot; aria-label=&quot;На VPS работают бот, распознавание, папка TWH и клиент ob. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian&quot;&gt;
+&lt;svg class=&quot;c4&quot; viewBox=&quot;0 0 680 590&quot; role=&quot;img&quot; aria-label=&quot;На VPS работают бот, распознавание, папка TWH, клиент ob и веб задач, который ходит в API бота. На Mac работают клиент Telegram, контроль, синк с вики и Obsidian. На iPhone работают клиент Telegram и Obsidian&quot;&gt;
 &lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;40&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;105&quot; y=&quot;40&quot;&gt;Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;105&quot; y=&quot;58&quot;&gt;Темы группы&lt;/text&gt;&lt;/g&gt;
 &lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;190&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;255&quot; y=&quot;40&quot;&gt;Anthropic API&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;255&quot; y=&quot;58&quot;&gt;Модель Haiku&lt;/text&gt;&lt;/g&gt;
 &lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;340&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;405&quot; y=&quot;40&quot;&gt;Google Calendar&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;405&quot; y=&quot;58&quot;&gt;События&lt;/text&gt;&lt;/g&gt;
 &lt;g class=&quot;g&quot;&gt;&lt;rect x=&quot;490&quot; y=&quot;24&quot; width=&quot;130&quot; height=&quot;50&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;555&quot; y=&quot;40&quot;&gt;Obsidian Sync&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;555&quot; y=&quot;58&quot;&gt;Облако волта&lt;/text&gt;&lt;/g&gt;
-&lt;rect x=&quot;40&quot; y=&quot;112&quot; width=&quot;600&quot; height=&quot;152&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;rect x=&quot;40&quot; y=&quot;112&quot; width=&quot;600&quot; height=&quot;202&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
 &lt;text class=&quot;th left&quot; x=&quot;380&quot; y=&quot;134&quot;&gt;KZ VPS, Docker&lt;/text&gt;
 &lt;path d=&quot;M105 76 L105 150&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
 &lt;path d=&quot;M180 150 L180 88 L255 88 L255 76&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
@@ -625,23 +631,25 @@ status: перенос завершён, шаги А и Б трекера вкл
 &lt;line x1=&quot;210&quot; y1=&quot;180&quot; x2=&quot;233&quot; y2=&quot;180&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
 &lt;line x1=&quot;500&quot; y1=&quot;180&quot; x2=&quot;518&quot; y2=&quot;180&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
 &lt;path d=&quot;M170 208 L170 226 L440 226 L440 210&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;path d=&quot;M414 330 L414 242 L150 242 L150 210&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;path d=&quot;M268 330 L268 266&quot; class=&quot;c&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;rect x=&quot;40&quot; y=&quot;296&quot; width=&quot;600&quot; height=&quot;112&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
-&lt;text class=&quot;th left&quot; x=&quot;300&quot; y=&quot;314&quot;&gt;Mac&lt;/text&gt;
-&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;122&quot; y=&quot;348&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;122&quot; y=&quot;368&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
-&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;202&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;268&quot; y=&quot;348&quot;&gt;Контроль&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;268&quot; y=&quot;368&quot;&gt;Проверки, снимки&lt;/text&gt;&lt;/g&gt;
-&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;348&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;414&quot; y=&quot;348&quot;&gt;Синк и вики&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;414&quot; y=&quot;368&quot;&gt;launchd, claude -p&lt;/text&gt;&lt;/g&gt;
-&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;494&quot; y=&quot;330&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;560&quot; y=&quot;348&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;560&quot; y=&quot;368&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
-&lt;line x1=&quot;482&quot; y1=&quot;358&quot; x2=&quot;492&quot; y2=&quot;358&quot; class=&quot;a&quot;/&gt;
-&lt;rect x=&quot;40&quot; y=&quot;428&quot; width=&quot;600&quot; height=&quot;96&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
-&lt;text class=&quot;th left&quot; x=&quot;316&quot; y=&quot;476&quot;&gt;iPhone&lt;/text&gt;
-&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;448&quot; width=&quot;170&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;141&quot; y=&quot;466&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;141&quot; y=&quot;486&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
-&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;454&quot; y=&quot;448&quot; width=&quot;172&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;540&quot; y=&quot;466&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;540&quot; y=&quot;486&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
-&lt;path d=&quot;M38 49 L20 49 L20 476 L54 476&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;path d=&quot;M20 358 L54 358&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;path d=&quot;M622 49 L660 49 L660 476 L628 476&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
-&lt;path d=&quot;M660 358 L628 358&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M414 380 L414 242 L150 242 L150 210&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;470&quot; y=&quot;262&quot; width=&quot;155&quot; height=&quot;44&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;547&quot; y=&quot;276&quot;&gt;Веб задач&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;547&quot; y=&quot;294&quot;&gt;HTTPS 9444, пароль&lt;/text&gt;&lt;/g&gt;
+&lt;path d=&quot;M470 284 L430 284 L430 242&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M268 380 L268 266&quot; class=&quot;c&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;rect x=&quot;40&quot; y=&quot;346&quot; width=&quot;600&quot; height=&quot;112&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;text class=&quot;th left&quot; x=&quot;300&quot; y=&quot;364&quot;&gt;Mac&lt;/text&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;380&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;122&quot; y=&quot;398&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;122&quot; y=&quot;418&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;202&quot; y=&quot;380&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;268&quot; y=&quot;398&quot;&gt;Контроль&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;268&quot; y=&quot;418&quot;&gt;Проверки, снимки&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;p&quot;&gt;&lt;rect x=&quot;348&quot; y=&quot;380&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;414&quot; y=&quot;398&quot;&gt;Синк и вики&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;414&quot; y=&quot;418&quot;&gt;launchd, claude -p&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;494&quot; y=&quot;380&quot; width=&quot;132&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;560&quot; y=&quot;398&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;560&quot; y=&quot;418&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
+&lt;line x1=&quot;482&quot; y1=&quot;408&quot; x2=&quot;492&quot; y2=&quot;408&quot; class=&quot;a&quot;/&gt;
+&lt;rect x=&quot;40&quot; y=&quot;478&quot; width=&quot;600&quot; height=&quot;96&quot; rx=&quot;12&quot; class=&quot;b&quot;/&gt;
+&lt;text class=&quot;th left&quot; x=&quot;316&quot; y=&quot;526&quot;&gt;iPhone&lt;/text&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;56&quot; y=&quot;498&quot; width=&quot;170&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;141&quot; y=&quot;516&quot;&gt;Клиент Telegram&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;141&quot; y=&quot;536&quot;&gt;Приложение&lt;/text&gt;&lt;/g&gt;
+&lt;g class=&quot;t&quot;&gt;&lt;rect x=&quot;454&quot; y=&quot;498&quot; width=&quot;172&quot; height=&quot;56&quot; rx=&quot;8&quot;/&gt;&lt;text class=&quot;th&quot; x=&quot;540&quot; y=&quot;516&quot;&gt;Obsidian&lt;/text&gt;&lt;text class=&quot;ts&quot; x=&quot;540&quot; y=&quot;536&quot;&gt;Волт, редактор&lt;/text&gt;&lt;/g&gt;
+&lt;path d=&quot;M38 49 L20 49 L20 526 L54 526&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M20 408 L54 408&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M622 49 L660 49 L660 526 L628 526&quot; class=&quot;a&quot; marker-start=&quot;url(#m)&quot; marker-end=&quot;url(#m)&quot;/&gt;
+&lt;path d=&quot;M660 408 L628 408&quot; class=&quot;a&quot; marker-end=&quot;url(#m)&quot;/&gt;
 &lt;/svg&gt;
 &lt;div class=&quot;c4key&quot;&gt;&lt;span&gt;Бирюзовый: приложения на устройствах&lt;/span&gt;&lt;span&gt;Фиолетовый: части системы&lt;/span&gt;&lt;span&gt;Серый: внешние сервисы&lt;/span&gt;&lt;span&gt;Пунктирная рамка: машина&lt;/span&gt;&lt;span&gt;Пунктирная линия: контроль&lt;/span&gt;&lt;/div&gt;
 ```
@@ -853,6 +861,28 @@ Obsidian -&gt; Бот: файл через Sync и ob
 Obsidian -&gt; Бот: пропало больше половины строк или весь файл
 Бот -&gt; Obsidian: восстановить из базы, ничего не убирать
 Бот --&gt; Вы: сообщение в Тех
+```
+
+## Сценарий 15. Задачи в браузере {meta=&quot;https://antonkz.duckdns.org:9444&quot;}
+```sequence
+participants: Вы, Веб, Бот, База
+Вы -&gt; Веб: пароль
+Веб --&gt; Вы: cookie на 30 дней
+note Вы, Веб: пять неверных паролей закрывают вход на 15 минут
+Вы -&gt; Веб: открыть Работа, Личное или Архив
+Веб -&gt; Бот: GET /tasks, ключ только для задач
+Бот -&gt; База: открытые, ждущие или закрытые задачи
+Веб --&gt; Вы: список по разделам
+== кнопка или правка ==
+Вы -&gt; Веб: кнопка, страница задачи или новая задача
+Веб -&gt; Веб: проверить сессию, CSRF-токен и Origin
+Веб -&gt; Бот: POST /tasks
+Бот -&gt; База: изменить задачу под замком задач
+Бот --&gt; Вы: карточка в Telegram
+Веб --&gt; Вы: список заново
+note Бот, База: файл в Obsidian перепишется через 30 секунд
+== бот недоступен ==
+Веб --&gt; Вы: страница Бот не отвечает, ничего не изменено
 ```
 </textarea>
 <script>

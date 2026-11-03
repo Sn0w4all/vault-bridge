@@ -977,3 +977,162 @@ async def test_lists_off_leave_the_vault_alone(writing):
     await writing.write(5, WORK, "задача")
     await taskfile.taskfile_loop(writing.bot)            # returns at once when off
     assert not writing.root.exists()
+
+
+# --- web view of the lists (tracker step В) ------------------------------------------------
+import re  # noqa: E402
+
+from web.app import build_app as build_web  # noqa: E402
+from web.auth import hash_password  # noqa: E402
+from web.config import WebSettings  # noqa: E402
+
+WEB_PASSWORD = "веб-пароль-для-теста"
+
+
+@pytest.fixture
+async def site(lists, monkeypatch):
+    """The web and the bot's real API, each on its own port, as in compose."""
+    monkeypatch.setattr(settings, "web_api_token", "webkey")
+    api = TestServer(build_app(lists.bot))
+    await api.start_server()
+    cfg = WebSettings(password_hash=hash_password(WEB_PASSWORD, iterations=1000),
+                      secret="w" * 40, api_token="webkey",
+                      bot_url=str(api.make_url("")).rstrip("/"))
+    async with TestClient(TestServer(build_web(cfg, secure=False))) as client:
+        await client.post("/login", data={"password": WEB_PASSWORD})
+        page = await (await client.get("/work")).text()
+        lists.csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        lists.web = client
+        lists.api = api
+        yield lists
+    await api.close()
+
+
+async def press_web(env, task_id: int, **form: str) -> None:
+    resp = await env.web.post(f"/task/{task_id}", data={"csrf": env.csrf, **form},
+                              allow_redirects=False)
+    assert resp.status == 303, await resp.text()
+
+
+async def test_web_key_opens_the_task_routes_and_nothing_else(site, monkeypatch):
+    client = site.web.session
+    web_key = {"Authorization": "Bearer webkey"}
+    assert (await client.get(site.api.make_url("/tasks?area=work"), headers=web_key)).status == 200
+    for path in ("/pending", "/health", "/published", "/tasksX"):
+        assert (await client.get(site.api.make_url(path), headers=web_key)).status == 401, path
+    resp = await client.post(site.api.make_url("/notify"), headers=web_key, json={"text": "x"})
+    assert resp.status == 401
+    assert (await client.get(site.api.make_url("/tasks?area=work"), headers=HEADERS)).status == 200
+    monkeypatch.setattr(settings, "web_api_token", "")   # web off: its old key opens nothing
+    assert (await client.get(site.api.make_url("/tasks?area=work"), headers=web_key)).status == 401
+    empty = {"Authorization": "Bearer "}
+    assert (await client.get(site.api.make_url("/tasks?area=work"), headers=empty)).status == 401
+
+
+async def test_task_added_in_the_web_gets_a_card_and_a_line_in_the_file(site):
+    env = site
+    form = {"csrf": env.csrf, "title": "  Купить   бумагу ", "due": "2026-11-04", "person": ""}
+    await env.web.post("/work/new", data=form)
+    (task,) = await db.tasks_active("work")
+    assert (task["title"], task["due"], task["person"], task["msg_id"]) == (
+        "Купить бумагу", "2026-11-04", None, None)
+    card = env.tg.cards()[-1]
+    assert card.message_thread_id == WORK and card.reply_parameters is None
+    assert card.text == "☐ Купить бумагу\n📅 Ср 4 ноября"
+    await taskfile.sync_once(env.bot)
+    assert f"- [ ] Купить бумагу 📅 2026-11-04 🆔 {task['id']}" in env.work.read_text()
+    page = await (await env.web.get("/work")).text()
+    assert "Купить бумагу" in page and f"https://t.me/c/777/{env.tg.next_id}" in page
+
+
+async def test_telegram_task_closed_in_the_web_and_brought_back_from_the_archive(site):
+    env = site
+    await env.write(5, WORK, "отчёт")
+    await taskfile.sync_once(env.bot)
+    assert "Отчёт 🆔 1" in env.work.read_text()
+
+    await press_web(env, 1, status="done", back="/work")
+    assert (await db.task_get(1))["closed_at"] is not None
+    assert env.tg.sent(EditMessageText)[-1].text == "✅ Отчёт"
+    assert env.tg.latest_buttons() == {"↩ Вернуть": "task:1:open"}
+    await taskfile.sync_once(env.bot)
+    assert "Отчёт" not in env.work.read_text()
+    assert "Отчёт" not in await (await env.web.get("/work")).text()
+    assert "Отчёт" in await (await env.web.get("/archive/work")).text()
+
+    await press_web(env, 1, status="open", back="/archive/work")
+    assert (await db.task_get(1))["closed_at"] is None
+    await taskfile.sync_once(env.bot)
+    assert "- [ ] Отчёт 🆔 1" in env.work.read_text()
+    await env.tap("✅ Готово")                            # the card works as before
+    assert (await db.task_get(1))["status"] == "done"
+
+
+async def test_full_edit_in_the_web_reaches_the_card_and_the_file(site):
+    env = site
+    await env.write(5, PERSONAL, "позвонить")
+    form = {"form": "edit", "back": "/personal", "title": "Позвонить маме",
+            "due": "2026-10-30", "person": "Мама", "status": "waiting"}
+    await press_web(env, 1, **form)
+    task = await db.task_get(1)
+    assert (task["title"], task["due"], task["person"], task["status"]) == (
+        "Позвонить маме", "2026-10-30", "Мама", "waiting")   # a past date typed by hand stays
+    assert env.tg.sent(EditMessageText)[-1].text == "⏳ Позвонить маме\n📅 Пт 30 октября · 👤 Мама"
+    await taskfile.sync_once(env.bot)
+    text = (env.root / "TWH/Tasks/Личное.md").read_text()
+    assert "- [/] Позвонить маме 📅 2026-10-30 👤 Мама 🆔 1" in text
+
+    form |= {"due": "", "person": ""}
+    await press_web(env, 1, **form)
+    task = await db.task_get(1)
+    assert task["due"] is None and task["person"] is None
+
+
+async def test_bad_fields_from_the_web_change_nothing(site):
+    env = site
+    await env.write(5, WORK, "отчёт")
+    before = await db.task_get(1)
+    sent = len(env.tg.calls)
+    for field, value in (("title", "   "), ("due", "2026-13-40"), ("due", "1999-01-01"),
+                         ("status", "deleted")):
+        form = {"form": "edit", "title": "Отчёт", "due": "", "person": "", "status": "open",
+                field: value}
+        resp = await env.web.post("/task/1", data={"csrf": env.csrf, **form},
+                                  allow_redirects=False)
+        assert resp.headers["Location"] == f"/task/1?error={field}", field
+    assert await db.task_get(1) == before and len(env.tg.calls) == sent
+    assert (await env.web.post("/task/99", data={"csrf": env.csrf, "status": "done"})).status == 404
+
+
+async def test_title_typed_in_the_web_is_not_overwritten_by_a_late_parse(site):
+    env = site
+    env.model_down = llm.LlmError("overloaded", permanent=False)
+    await env.write(5, WORK, "сделать что-то")
+    assert (await db.task_get(1))["parse_state"] == "retry"
+    await press_web(env, 1, form="edit", title="Моё название", due="", person="",
+                    status="open")
+    env.model_down = None
+    await tasks.process(env.bot, 1)                      # what the retry loop calls
+    assert (await db.task_get(1))["title"] == "Моё название"
+
+
+async def test_web_and_obsidian_edit_one_task_the_later_wins(site):
+    env = site
+    await env.write(5, WORK, "отчёт")
+    await taskfile.sync_once(env.bot)
+    obsidian(env.work, "- [ ] Отчёт 🆔 1", "- [ ] Отчёт для Пети 🆔 1", later=False)
+    await press_web(env, 1, form="edit", title="Отчёт для Ани", due="", person="",
+                    status="open")
+    await taskfile.sync_once(env.bot)
+    assert (await db.task_get(1))["title"] == "Отчёт для Ани"   # the web edit is newer
+    assert "Отчёт для Ани 🆔 1" in env.work.read_text()
+
+
+async def test_web_shows_the_bot_down_and_works_when_it_returns(site):
+    env = site
+    port = env.api.port
+    await env.api.close()
+    assert (await env.web.get("/work")).status == 502
+    env.api = TestServer(build_app(env.bot), port=port)
+    await env.api.start_server()
+    assert (await env.web.get("/work")).status == 200

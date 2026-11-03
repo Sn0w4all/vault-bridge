@@ -407,7 +407,7 @@ async def task_upsert(
 async def task_create(
     area: str, chat_id: int, title: str, status: str, due: str | None, person: str | None
 ) -> int:
-    """A task typed into an Obsidian file: no message behind it, nothing left to parse."""
+    """A task typed into an Obsidian file or the web: no message behind it, nothing to parse."""
     ts = now()
     closed = ts if status in ("done", "dropped") else None
     async with aiosqlite.connect(_DB_PATH) as db:
@@ -454,6 +454,20 @@ async def tasks_active(area: str) -> list[dict[str, Any]]:
             ORDER BY due IS NULL, due, created_at, id
             """,
             (area,),
+        ) as cur:
+            return [_task(r) for r in await cur.fetchall()]
+
+
+async def tasks_closed(area: str, limit: int = 100) -> list[dict[str, Any]]:
+    """Done and dropped tasks of one list, last closed first: the archive."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT * FROM tasks WHERE area = ? AND status IN ('done', 'dropped')
+            ORDER BY closed_at DESC, id DESC LIMIT ?
+            """,
+            (area, limit),
         ) as cur:
             return [_task(r) for r in await cur.fetchall()]
 

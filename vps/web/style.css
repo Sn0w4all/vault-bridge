@@ -1,0 +1,51 @@
+:root {
+  --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+  --accent: #2563eb; --late: #c2410c; --error: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --card: #1d2128; --text: #e6e8eb; --muted: #9aa3ae; --line: #2d333c;
+    --accent: #6ea0ff; --late: #fb923c; --error: #f87171;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; }
+nav a, .subtabs a { padding: 4px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+nav a[aria-current], .subtabs a[aria-current] { background: var(--accent); color: #fff; }
+.logout { margin-left: auto; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.4em; margin: 4px 0 12px; }
+h2 { font-size: 1em; margin: 20px 0 6px; }
+h2 small { color: var(--muted); font-weight: normal; }
+a { color: var(--accent); }
+button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); color: var(--text); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text); min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.add input[name=title] { flex: 1 1 220px; }
+.add input[name=person] { flex: 0 1 130px; }
+.check { display: flex; gap: 4px; align-items: center; color: var(--muted); }
+.edit, .login { display: grid; gap: 12px; max-width: 460px; }
+.edit label, .login label { display: grid; gap: 4px; color: var(--muted); }
+.login { margin: 40px auto; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; }
+li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; }
+li + li { border-top: 1px solid var(--line); }
+.acts { display: flex; gap: 4px; flex: none; }
+.acts button { padding: 2px 6px; line-height: 1.3; }
+.body { min-width: 0; overflow-wrap: anywhere; }
+.title { color: var(--text); text-decoration: none; }
+.title:hover { text-decoration: underline; }
+.meta { color: var(--muted); font-size: .88em; }
+.late { color: var(--late); font-weight: 600; }
+.error { color: var(--error); }
+.empty, .hint { color: var(--muted); }
+.buttons { display: flex; gap: 12px; align-items: center; margin: 0; }

@@ -11,18 +11,26 @@ All routes require ``Authorization: Bearer <API_TOKEN>``.
   POST /notify {"text"}         → {"msg_id"}   (tech topic, plain text)
   GET  /published               → {"notes": {path: {block, hash, msg_ids}}}
   POST /published {"notes": …}  → {"saved": n} (moves the record of sent notes)
+
+The web service (tracker step В) has its own key, WEB_API_TOKEN, which opens only these:
+  GET  /tasks?area=work[&closed=1] → {"today", "tasks": [...]}  (closed = the archive)
+  GET  /tasks/{id}                 → {"today", "task"} | 404
+  POST /tasks       {"area", "title", "due"?, "person"?, "status"?} → {"task"}
+  POST /tasks/{id}  {"title"?, "due"?, "person"?, "status"?}       → {"task"} | 404
+A bad field gives 400 with its name.
 """
 from __future__ import annotations
 
 import asyncio
 import hmac
 from pathlib import Path
+from typing import Any
 
 import structlog
 from aiogram import Bot
 from aiohttp import web
 
-from bridge import db, tg, watch
+from bridge import db, llm, tasks, tg, watch
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -32,10 +40,17 @@ _BOT = web.AppKey("bot", Bot)
 _BG: set[asyncio.Task[None]] = set()
 
 
+def _is_tasks(path: str) -> bool:
+    return path == "/tasks" or path.startswith("/tasks/")
+
+
 @web.middleware
 async def _auth(request: web.Request, handler):  # type: ignore[no-untyped-def]
-    given = request.headers.get("Authorization", "").removeprefix("Bearer ")
-    if not hmac.compare_digest(given.encode(), settings.api_token.encode()):
+    given = request.headers.get("Authorization", "").removeprefix("Bearer ").encode()
+    full = hmac.compare_digest(given, settings.api_token.encode())
+    web_key = settings.web_api_token.encode()
+    tasks_only = bool(web_key) and hmac.compare_digest(given, web_key)
+    if not (full or (tasks_only and _is_tasks(request.path))):
         raise web.HTTPUnauthorized()
     return await handler(request)
 
@@ -122,6 +137,71 @@ async def published_post(request: web.Request) -> web.Response:
     return web.json_response({"saved": len(notes)})
 
 
+def _task_json(row: dict[str, Any]) -> dict[str, Any]:
+    target = row["reply_msg_id"] or row["msg_id"]
+    link = tg.message_link(row["chat_id"], target) if target and row["chat_id"] else None
+    keep = ("id", "area", "title", "status", "due", "person", "created_at", "closed_at")
+    return {k: row[k] for k in keep} | {"link": link}
+
+
+async def _form(request: web.Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise web.HTTPBadRequest(text="json") from None
+    if not isinstance(body, dict):
+        raise web.HTTPBadRequest(text="json")
+    return body
+
+
+async def tasks_list(request: web.Request) -> web.Response:
+    area = request.query.get("area", "")
+    if area not in tasks.AREAS:
+        raise web.HTTPBadRequest(text="area")
+    closed = request.query.get("closed") == "1"
+    rows = await (db.tasks_closed(area) if closed else db.tasks_active(area))
+    return web.json_response({"today": llm.now_local().date().isoformat(),
+                              "tasks": [_task_json(r) for r in rows]})
+
+
+def _task_id(request: web.Request) -> int:
+    try:
+        return int(request.match_info["id"])
+    except ValueError:
+        raise web.HTTPNotFound() from None
+
+
+async def tasks_one(request: web.Request) -> web.Response:
+    row = await db.task_get(_task_id(request))
+    if row is None:
+        raise web.HTTPNotFound()
+    return web.json_response({"today": llm.now_local().date().isoformat(),
+                              "task": _task_json(row)})
+
+
+async def tasks_add(request: web.Request) -> web.Response:
+    body = await _form(request)
+    form = {k: body[k] for k in ("title", "due", "person", "status") if k in body}
+    try:
+        row = await tasks.add(request.app[_BOT], str(body.get("area", "")), form)
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from None
+    return web.json_response({"task": _task_json(row)})
+
+
+async def tasks_change(request: web.Request) -> web.Response:
+    task_id = _task_id(request)
+    body = await _form(request)
+    form = {k: body[k] for k in ("title", "due", "person", "status") if k in body}
+    try:
+        row = await tasks.change(request.app[_BOT], task_id, form)
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from None
+    if row is None:
+        raise web.HTTPNotFound()
+    return web.json_response({"task": _task_json(row)})
+
+
 def build_app(bot: Bot) -> web.Application:
     app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app[_BOT] = bot
@@ -137,6 +217,10 @@ def build_app(bot: Bot) -> web.Application:
             web.post("/notify", notify),
             web.get("/published", published_get),
             web.post("/published", published_post),
+            web.get("/tasks", tasks_list),
+            web.post("/tasks", tasks_add),
+            web.get("/tasks/{id}", tasks_one),
+            web.post("/tasks/{id}", tasks_change),
         ]
     )
     return app

@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     # --- api ---
     api_host: str = "0.0.0.0"  # inside the container; compose publishes on 127.0.0.1 only
     api_port: int = 8088
+    # The web service's key: it opens only the task routes. Empty = the web is off.
+    web_api_token: str = ""
 
     # --- storage ---
     db_path: str = "data/bridge.db"

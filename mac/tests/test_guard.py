@@ -57,6 +57,9 @@ def fake_ssh(monkeypatch, payload=None, fail=False):
     ({**OK, "vault_sync": "false"}, ["vault-sync"]),
     ({**OK, "vault_sync": "true", "vault_sync_mb": "21"}, []),
     ({**OK, "vault_sync_errors": "0"}, []),
+    ({**OK, "web": "true", "web_https": "200"}, []),
+    ({**OK, "web": "false", "web_https": "000"}, ["контейнер web"]),
+    ({**OK, "web": "true", "web_https": "000"}, ["веб задач не отвечает (код 000)"]),
     ({**OK, "vault_sync_errors": "3"}, ["Obsidian Sync"]),
     ({}, ["контейнер бота", "контейнер stt", "API бота"]),
 ])

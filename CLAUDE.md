@@ -33,6 +33,7 @@ ssh root@5.39.253.253 'cd /opt/vault-bridge && bash ops/deploy.sh'
 | Бот отправляет заметки | `PUBLISH_NOTES=true` в `.env`, `push_enabled = false` в `mac/config.toml` | включено, менять только вместе и через `mac/publish_state.py` |
 | Теги | файл `TWH/Теги.md` в волте | включено, нет файла — нет шага |
 | Файлы задач `TWH/Tasks` | `TASK_FILES=true` в `.env` сервера | включено |
+| Веб задач, порт 9444 | `WEB_PASSWORD_HASH` в `.env` сервера, ставит `ops/web-setup.sh` | включено 03.11.2026 |
 
 ## Правки Mac
 

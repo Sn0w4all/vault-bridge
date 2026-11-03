@@ -63,6 +63,41 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Web view of the task lists (tracker step В). Same image as the bot, but its own process,
+  # no volumes of its own and only its own variables: it reaches the tasks through the
+  # bot's API with a key that opens nothing else. The profile keeps it off until
+  # ops/web-setup.sh has set the password; deploy.sh adds the profile once it is set.
+  web:
+    image: vault-bridge-bridge:latest
+    pull_policy: never
+    profiles: ["web"]
+    command: ["python", "-m", "web"]
+    restart: unless-stopped
+    depends_on: [bridge]
+    environment:
+      WEB_PASSWORD_HASH: ${WEB_PASSWORD_HASH:-}
+      WEB_SECRET: ${WEB_SECRET:-}
+      WEB_API_TOKEN: ${WEB_API_TOKEN:-}
+      WEB_BOT_URL: http://bridge:8088
+    # Docker publishes past ufw: this port is open to the internet, the password guards it.
+    ports:
+      - "${WEB_PORT:-9444}:9444"
+    volumes:
+      - ${WEB_CERT_DIR:-/root/cert/antonkz.duckdns.org}:/certs:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    memswap_limit: 192m
+    cpus: 0.5
+    cpu_shares: 256
+    oom_score_adj: 300
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   bridge-data:
   vault-data:

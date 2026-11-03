@@ -30,6 +30,7 @@ AREAS = {"work": "Работа", "personal": "Личное"}
 ICONS = {"open": "☐", "waiting": "⏳", "done": "✅", "dropped": "🗑"}
 CLOSED = ("done", "dropped")
 TITLE_LIMIT = 100
+PERSON_LIMIT = 40
 MAX_ATTEMPTS = 8
 # Lines per digest section: enough to act on. Long titles can still fill a message, so the
 # lines also share a budget that leaves room for headings under Telegram's 4096 characters.
@@ -65,7 +66,7 @@ def parse_result(raw: dict[str, Any], text: str, today: dt.date) -> Parsed:
         day = None
     if day and not today <= day <= today + dt.timedelta(days=MAX_DAYS_AHEAD):
         day = None
-    person = (raw.get("person") or "").strip()[:40] or None
+    person = (raw.get("person") or "").strip()[:PERSON_LIMIT] or None
     return Parsed(title, day.isoformat() if day else None, person, raw.get("waiting") is True)
 
 
@@ -214,6 +215,74 @@ async def press(bot: Bot, data: str) -> str:
     await show(bot, row, menu=action == "menu")
     log.info("task_button", task=task_id, action=action)
     return TOASTS.get(action, "")
+
+
+def checked(form: dict[str, Any]) -> dict[str, Any]:
+    """Fields sent by the web, as columns. Raises ValueError naming the bad field.
+
+    Unlike the model's guess, a date typed by the owner is kept even if it has passed.
+    """
+    out: dict[str, Any] = {}
+    if "title" in form:
+        out["title"] = raw_title(str(form["title"] or ""))
+        if not out["title"]:
+            raise ValueError("title")
+    if "due" in form:
+        try:
+            day = dt.date.fromisoformat(str(form["due"])) if form["due"] else None
+        except ValueError:
+            raise ValueError("due") from None
+        if day and not 2000 <= day.year <= 2100:
+            raise ValueError("due")
+        out["due"] = day.isoformat() if day else None
+    if "person" in form:
+        out["person"] = " ".join(str(form["person"] or "").split())[:PERSON_LIMIT] or None
+    if "status" in form:
+        if form["status"] not in ICONS:
+            raise ValueError("status")
+        out["status"] = form["status"]
+    return out
+
+
+async def add(bot: Bot, area: str, form: dict[str, Any]) -> dict[str, Any]:
+    """A task from the web form. Its card stands alone in the topic, like one from Obsidian."""
+    if area not in AREAS:
+        raise ValueError("area")
+    fields = checked({"status": "open", **form})
+    if "title" not in fields:
+        raise ValueError("title")
+    async with lock:
+        task_id = await db.task_create(
+            area, settings.group_id, fields["title"], fields["status"],
+            fields.get("due"), fields.get("person"),
+        )
+    row = await db.task_get(task_id)
+    assert row is not None
+    await show(bot, row)
+    log.info("task_web_added", task=task_id, area=area)
+    return row
+
+
+async def change(bot: Bot, task_id: int, form: dict[str, Any]) -> dict[str, Any] | None:
+    """An edit from the web. None if there is no such task."""
+    fields = checked(form)
+    async with lock:
+        row = await db.task_get(task_id)
+        if row is None:
+            return None
+        fields = {k: v for k, v in fields.items() if row[k] != v}
+        if "status" in fields:
+            fields["closed_at"] = db.now() if fields["status"] in CLOSED else None
+        if "title" in fields and row["parse_state"] != "done":
+            fields["parse_state"] = "done"  # the model must not overwrite a typed title
+        if fields:
+            await db.task_update(task_id, **fields)
+            row = await db.task_get(task_id)
+            assert row is not None
+    if fields:
+        await show(bot, row)
+        log.info("task_web_changed", task=task_id, fields=sorted(fields))
+    return row
 
 
 def _line(row: dict[str, Any], today: dt.date) -> str:

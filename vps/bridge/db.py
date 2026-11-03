@@ -404,6 +404,26 @@ async def task_upsert(
     return int(row[0])
 
 
+async def task_create(
+    area: str, chat_id: int, title: str, status: str, due: str | None, person: str | None
+) -> int:
+    """A task typed into an Obsidian file: no message behind it, nothing left to parse."""
+    ts = now()
+    closed = ts if status in ("done", "dropped") else None
+    async with aiosqlite.connect(_DB_PATH) as db:
+        cur = await db.execute(
+            """
+            INSERT INTO tasks (area, chat_id, text, title, status, due, person, parse_state,
+                               created_at, updated_at, closed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'done', ?, ?, ?)
+            """,
+            (area, chat_id, title, title, status, due, person, ts, ts, closed),
+        )
+        await db.commit()
+    assert cur.lastrowid is not None
+    return int(cur.lastrowid)
+
+
 async def task_get(task_id: int) -> dict[str, Any] | None:
     async with aiosqlite.connect(_DB_PATH) as db:
         db.row_factory = aiosqlite.Row

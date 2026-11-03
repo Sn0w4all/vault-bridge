@@ -341,7 +341,7 @@ async def test_model_down_then_restart_then_parsed_on_the_same_card(env, monkeyp
     await env.tap("⏳ Жду")                             # usable while the model is away
 
     env.model_down = None                               # the process restarts here
-    monkeypatch.setattr(tasks, "_lock", asyncio.Lock())
+    monkeypatch.setattr(tasks, "lock", asyncio.Lock())
     monkeypatch.setattr(tasks, "_retry_wait", lambda row: 0.0)
     assert await tasks.retry_once(env.bot) == 1
 
@@ -850,3 +850,130 @@ async def test_empty_vault_after_a_failure_sends_and_deletes_nothing(sending):
     stats = await publish.publish_once(sending.bot)
     assert (stats.sent, stats.edited) == (0, 0) and sending.tg.sent(DeleteMessage) == []
     assert "TWH/Work/заметка.md" in await db.published_all()
+
+
+# --- task lists as Obsidian files (tracker step Б) -----------------------------------------
+from bridge import taskfile  # noqa: E402
+
+
+@pytest.fixture
+async def lists(writing, monkeypatch):
+    monkeypatch.setattr(settings, "task_files", True)
+    monkeypatch.setattr(taskfile, "MIN_AGE_SEC", 0)
+    writing.work = writing.root / "TWH/Tasks/Работа.md"
+    return writing
+
+
+def obsidian(path: Path, old: str, new: str, later: bool = True) -> None:
+    """The owner edits a line; `later` puts the edit after everything in the table."""
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new))
+    stamp = time.time() + (3600 if later else -3600)
+    os.utime(path, (stamp, stamp))
+
+
+async def test_task_goes_to_the_file_and_closes_from_it(lists):
+    env = lists
+    env.answers["до пятницы отчёт"] = {"title": "Отчёт", "due": "2026-11-06", "person": None,
+                                      "waiting": False}
+    await env.write(5, WORK, "до пятницы отчёт")
+    await taskfile.sync_once(env.bot)
+    assert "- [ ] Отчёт 📅 2026-11-06 🆔 1" in env.work.read_text()
+    assert (env.root / "TWH/Tasks/Личное.md").read_text().count("- [") == 0
+
+    obsidian(env.work, "- [ ] Отчёт", "- [x] Отчёт ✅ 2026-11-02")
+    await taskfile.sync_once(env.bot)
+    assert (await db.task_get(1))["status"] == "done"
+    assert env.tg.sent(EditMessageText)[-1].text.startswith("✅ Отчёт")
+    assert "Отчёт" not in env.work.read_text()          # closed tasks leave the file
+    assert len(env.tg.cards()) == 1
+
+
+async def test_button_in_telegram_rewrites_the_file_and_is_no_edit(lists):
+    env = lists
+    await env.write(5, WORK, "позвонить")
+    await taskfile.sync_once(env.bot)
+    await env.tap("⏳ Жду")
+    await taskfile.sync_once(env.bot)
+    assert "## Жду\n- [/] Позвонить 🆔 1" in env.work.read_text()
+    await env.tap("✅ Готово")
+    await taskfile.sync_once(env.bot)
+    assert (await db.task_get(1))["status"] == "done"   # the stale file did not reopen it
+    assert "Позвонить" not in env.work.read_text()
+
+
+async def test_line_typed_in_obsidian_becomes_a_task_with_a_card(lists):
+    env = lists
+    await taskfile.sync_once(env.bot)
+    obsidian(env.work, "## Открытые\n", "## Открытые\n- [ ] Купить бумагу 📅 2026-11-04 👤 Оля\n")
+    await taskfile.sync_once(env.bot)
+    (task,) = await db.tasks_active("work")
+    assert (task["title"], task["due"], task["person"], task["msg_id"]) == (
+        "Купить бумагу", "2026-11-04", "Оля", None)
+    (card,) = env.tg.cards()
+    assert card.message_thread_id == WORK and card.reply_parameters is None
+    assert f"🆔 {task['id']}" in env.work.read_text()
+    await taskfile.sync_once(env.bot)                    # read back as ours: no second task
+    assert len(await db.tasks_active("work")) == 1
+
+
+async def test_date_title_and_person_edits_reach_the_card(lists):
+    env = lists
+    await env.write(5, WORK, "отчёт")
+    await taskfile.sync_once(env.bot)
+    obsidian(env.work, "- [ ] Отчёт 🆔 1", "- [ ] Отчёт Мише 📅 2026-11-05 👤 Миша 🆔 1")
+    await taskfile.sync_once(env.bot)
+    assert env.tg.sent(EditMessageText)[-1].text == "☐ Отчёт Мише\n📅 Чт 5 ноября · 👤 Миша"
+    obsidian(env.work, "📅 2026-11-05", "📅 потом")       # a typo keeps the date
+    await taskfile.sync_once(env.bot)
+    assert (await db.task_get(1))["due"] == "2026-11-05"
+
+
+async def test_removed_line_drops_the_task_but_a_wiped_file_drops_nothing(lists):
+    env = lists
+    for i in range(5, 10):
+        await env.write(i, WORK, f"дело {i}")
+    await taskfile.sync_once(env.bot)
+    obsidian(env.work, "- [ ] Дело 5 🆔 1\n", "")
+    await taskfile.sync_once(env.bot)
+    assert (await db.task_get(1))["status"] == "dropped"
+
+    text = env.work.read_text()
+    env.work.write_text(text.split("## Открытые")[0])    # a sync went wrong
+    await taskfile.sync_once(env.bot)
+    assert await statuses("work") == ["open"] * 4
+    assert env.work.read_text() == text
+    assert "пропало 4 задач из 4" in env.tg.sent()[-1].text
+
+    env.work.unlink()
+    await taskfile.sync_once(env.bot)
+    assert env.work.read_text() == text and await statuses("work") == ["open"] * 4
+    assert "пропал из волта" in env.tg.sent()[-1].text
+
+
+async def test_both_sides_changed_closing_wins_then_the_later_edit(lists):
+    env = lists
+    await env.write(5, WORK, "отчёт")
+    await taskfile.sync_once(env.bot)
+    await env.tap("⏰ Перенести")
+    await env.tap("Завтра")                              # Telegram: due tomorrow
+    obsidian(env.work, "- [ ] Отчёт 🆔 1", "- [-] Отчёт 📅 2026-11-09 🆔 1", later=False)
+    await taskfile.sync_once(env.bot)
+    task = await db.task_get(1)
+    assert task["status"] == "dropped" and task["due"] == "2026-11-03"
+
+
+async def test_first_run_trusts_the_table_over_an_old_file(lists):
+    env = lists
+    await env.write(5, WORK, "отчёт")
+    env.work.parent.mkdir(parents=True)
+    env.work.write_text("- [x] Отчёт 🆔 1\n- [ ] Новое\n")  # no record of what we wrote
+    await taskfile.sync_once(env.bot)
+    assert [t["title"] for t in await db.tasks_active("work")] == ["Отчёт", "Новое"]
+
+
+async def test_lists_off_leave_the_vault_alone(writing):
+    await writing.write(5, WORK, "задача")
+    await taskfile.taskfile_loop(writing.bot)            # returns at once when off
+    assert not writing.root.exists()

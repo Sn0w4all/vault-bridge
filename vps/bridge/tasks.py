@@ -41,7 +41,7 @@ TOASTS = {"done": "Готово", "drop": "Убрано", "wait": "Ждём", "o
           "nodate": "Без срока"}
 VIEWS = ("menu", "back")
 
-_lock = asyncio.Lock()
+lock = asyncio.Lock()
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,7 @@ def changes(action: str, today: dt.date) -> dict[str, Any]:
     return {"due": (today + dt.timedelta(days=days)).isoformat()}
 
 
-async def _show(bot: Bot, row: dict[str, Any], menu: bool = False) -> None:
+async def show(bot: Bot, row: dict[str, Any], menu: bool = False) -> None:
     """Edit the card if there is one, else post it under the task's message."""
     text = card(row, llm.now_local().date())
     markup = keyboard(row, menu)
@@ -139,12 +139,13 @@ async def _show(bot: Bot, row: dict[str, Any], menu: bool = False) -> None:
                 if "not modified" in exc.message:
                     return
                 # our card was deleted: fall through and send a fresh one
+        # A task typed into Obsidian has no message to answer: its card stands alone.
+        reply = ReplyParameters(
+            message_id=row["msg_id"], allow_sending_without_reply=True
+        ) if row["msg_id"] else None
         sent = await tg.retry_flood(lambda: bot.send_message(
             chat_id, text, message_thread_id=settings.task_topics[row["area"]],
-            reply_parameters=ReplyParameters(
-                message_id=row["msg_id"], allow_sending_without_reply=True
-            ),
-            reply_markup=markup,
+            reply_parameters=reply, reply_markup=markup,
         ))
         await db.task_update(row["id"], reply_msg_id=sent.message_id)
     except Exception as exc:  # noqa: BLE001 — the digest still shows a task without a card
@@ -159,7 +160,7 @@ async def _failed(bot: Bot, row: dict[str, Any], exc: llm.LlmError) -> None:
     await db.task_update(row["id"], parse_state="failed" if final else "retry",
                          attempts=attempts, last_error=str(exc)[:300])
     if attempts == 1 or final:
-        await _show(bot, row)
+        await show(bot, row)
         await tg.react(bot, row["chat_id"], row["msg_id"], "🤷" if final else "👀")
 
 
@@ -169,7 +170,7 @@ async def accept(area: str, chat_id: int, msg_id: int, text: str, *, voice: bool
 
 
 async def process(bot: Bot, task_id: int) -> None:
-    async with _lock:
+    async with lock:
         row = await db.task_get(task_id)
         if row is None or row["parse_state"] not in ("new", "retry"):
             return
@@ -189,7 +190,7 @@ async def process(bot: Bot, task_id: int) -> None:
         await db.task_update(task_id, **fields)
         row = await db.task_get(task_id)
         assert row is not None
-        await _show(bot, row)
+        await show(bot, row)
         await tg.react(bot, row["chat_id"], row["msg_id"], "👌")
         log.info("task_saved", task=task_id, area=row["area"], due=row["due"])
 
@@ -210,7 +211,7 @@ async def press(bot: Bot, data: str) -> str:
         await db.task_update(task_id, **changes(action, llm.now_local().date()))
         row = await db.task_get(task_id)
         assert row is not None
-    await _show(bot, row, menu=action == "menu")
+    await show(bot, row, menu=action == "menu")
     log.info("task_button", task=task_id, action=action)
     return TOASTS.get(action, "")
 

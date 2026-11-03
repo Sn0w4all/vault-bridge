@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Blocks whose messages are mirrored into the vault. "tech" is TG-only.
-VAULT_BLOCKS = ("work", "personal", "resources")
+# Blocks whose messages are mirrored into the vault, and their folder under TWH and
+# TWH/Inbox. "tech" is TG-only.
+VAULT_FOLDERS = {"work": "Work", "personal": "Pers", "resources": "Files"}
+VAULT_BLOCKS = tuple(VAULT_FOLDERS)
 
 
 class Settings(BaseSettings):
@@ -76,6 +78,10 @@ class Settings(BaseSettings):
     publish_hour: int = 7
     max_publish_per_run: int = 30
     vault_notes: str = "TWH"
+    # The task lists as Obsidian Tasks files (tracker step Б). The `tasks` table stays the
+    # truth: the bot rewrites the files and reads the owner's edits back.
+    task_files: bool = False
+    vault_tasks: str = "TWH/Tasks"
     # `ob` runs as the image's `node` user; -1 leaves ownership alone.
     vault_uid: int = 1000
 

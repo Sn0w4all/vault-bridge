@@ -15,6 +15,7 @@ from bridge.handlers import retry_files_once, router
 from bridge.publish import publish_loop
 from bridge.reminders import reminders_loop
 from bridge.stt import stt_loop
+from bridge.taskfile import taskfile_loop
 from bridge.tasks import tasks_loop
 from bridge.vault import vault_loop
 from bridge.watch import watch_loop
@@ -50,6 +51,7 @@ async def main() -> None:
     stt_task = asyncio.create_task(stt_loop(bot))
     reminders_task = asyncio.create_task(reminders_loop(bot))
     tasks_task = asyncio.create_task(tasks_loop(bot))
+    taskfile_task = asyncio.create_task(taskfile_loop(bot))
     publish_task = asyncio.create_task(publish_loop(bot))
     watch_task = asyncio.create_task(watch_loop(bot))
     vault_task = asyncio.create_task(vault_loop(bot))
@@ -63,6 +65,7 @@ async def main() -> None:
         reminders=settings.topic_reminders, tasks=settings.task_topics,
         stt=bool(settings.stt_url), calendar=settings.reminders_ready,
         vault=bool(settings.vault_dir), publish=settings.publish_notes,
+        task_files=settings.task_files,
     )
     try:
         # Never drop pending updates: messages sent while we were down must be stored.
@@ -77,6 +80,7 @@ async def main() -> None:
         stt_task.cancel()
         reminders_task.cancel()
         tasks_task.cancel()
+        taskfile_task.cancel()
         publish_task.cancel()
         watch_task.cancel()
         vault_task.cancel()

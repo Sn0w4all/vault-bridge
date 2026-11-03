@@ -20,17 +20,16 @@ import structlog
 from aiogram import Bot
 
 from bridge import db, tg
-from config import settings
+from config import VAULT_FOLDERS, settings
 
 log = structlog.get_logger(__name__)
 
 IN_VAULT = "👌"
 FILES_DIR = "_files"
-INBOX = {"work": "Work", "personal": "Pers", "resources": "Files"}
 
 
 def inbox_dir(block: str) -> Path | None:
-    folder = INBOX.get(block)
+    folder = VAULT_FOLDERS.get(block)
     return Path(settings.vault_dir) / settings.vault_inbox / folder if folder else None
 
 
@@ -109,7 +108,7 @@ def _makedirs(path: Path) -> None:
         _own(p)
 
 
-def _atomic(dest: Path, write: Any) -> None:
+def write_atomic(dest: Path, write: Any) -> None:
     """A dotfile until complete, so `ob` never uploads half a note."""
     _makedirs(dest.parent)
     tmp = dest.with_name(f".{dest.name}.tmp")
@@ -135,7 +134,7 @@ def _copy_files(folder: Path, records: list[dict[str, Any]]) -> None:
                     f["status"] = "missing"
                 continue
             if not dest.exists() or dest.stat().st_size != src.stat().st_size:
-                _atomic(dest, lambda tmp, s=src: shutil.copyfile(s, tmp))
+                write_atomic(dest, lambda tmp, s=src: shutil.copyfile(s, tmp))
 
 
 def write_group(block: str, records: list[dict[str, Any]]) -> Path:
@@ -145,7 +144,7 @@ def write_group(block: str, records: list[dict[str, Any]]) -> Path:
     _copy_files(folder, records)
     note = folder / note_filename(records)
     text = build_note(block, records)
-    _atomic(note, lambda tmp: tmp.write_text(text, encoding="utf-8"))
+    write_atomic(note, lambda tmp: tmp.write_text(text, encoding="utf-8"))
     return note
 
 
@@ -159,7 +158,7 @@ async def write_pending(bot: Bot) -> int:
     written = 0
     for records in groups.values():
         block = records[0]["block"]
-        if block not in INBOX:
+        if block not in VAULT_FOLDERS:
             log.warning("vault_unknown_block", block=block)
             continue
         try:

@@ -22,11 +22,10 @@ from bridge import db, llm, tg
 from bridge.canvas_text import canvas_to_md
 from bridge.frontmatter import content_hash, split_frontmatter
 from bridge.tg_format import to_messages
-from config import settings
+from config import VAULT_FOLDERS, settings
 
 log = structlog.get_logger(__name__)
 
-FOLDERS = {"work": "Work", "personal": "Pers", "resources": "Files"}
 SKIP_FOLDERS = {"Templates"}
 # `ob` may still be writing a file that has just arrived; it goes out with the next run.
 MIN_AGE_SEC = 120
@@ -55,7 +54,7 @@ class Stats:
 def scan(root: Path, known: dict[str, dict[str, Any]], now: float) -> list[Item]:
     """Disk work: changed notes, oldest first."""
     found: list[tuple[float, str, Path]] = []
-    for block, folder in FOLDERS.items():
+    for block, folder in VAULT_FOLDERS.items():
         base = root / settings.vault_notes / folder
         if not base.is_dir():
             continue

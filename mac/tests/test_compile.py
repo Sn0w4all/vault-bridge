@@ -123,6 +123,13 @@ def test_prompt_says_none_for_empty_lists(cfg):
     assert comp.build_prompt(cfg, block, [], [], []).count("\nнет\n") == 3
 
 
+def test_one_off_tasks_stay_out_of_the_wiki(cfg):
+    # Tasks live in the bot's lists and TWH/Tasks; a page of them in the wiki would drift.
+    cfg, block = vault_tree(cfg)
+    prompt = comp.build_prompt(cfg, block, [], [], [])
+    assert "Дела.md" not in prompt and "пропустил дело" in prompt
+
+
 def test_permissions_cover_everything_but_the_block(cfg):
     cfg, block = vault_tree(cfg)
     rules = json.loads(comp.permissions(cfg, block))["permissions"]

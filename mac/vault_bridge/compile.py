@@ -11,13 +11,14 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import subprocess
 import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from vault_bridge.config import Block, Config
-from vault_bridge.notes import content_hash, iter_notes, split_frontmatter
+from vault_bridge.notes import atomic_write, content_hash, iter_notes, split_frontmatter
 from vault_bridge.state import State
 
 log = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class BlockResult:
     notes: int = 0  # own Obsidian notes taken in (changed or removed)
     remaining: int = 0
     error: str | None = None
+    restored: int = 0  # pages whose owner's section the agent touched and the code put back
 
 
 @dataclass
@@ -180,6 +182,40 @@ def run_claude(cfg: Config, block: Block, prompt: str) -> str:
     return proc.stdout
 
 
+# The owner writes this section by hand; the prompt forbids touching it, the code makes sure.
+OWNER_SECTION = re.compile(r"^## От владельца[ \t]*\n.*?(?=^## |\Z)", re.M | re.S)
+
+
+def owner_sections(wiki: Path) -> dict[Path, tuple[str, str]]:
+    """{page: (whole text, the owner's section)} for pages that have one."""
+    found = {}
+    for p in wiki.rglob("*.md"):
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if m := OWNER_SECTION.search(text):
+            found[p] = (text, m.group(0))
+    return found
+
+
+def restore_owner_sections(before: dict[Path, tuple[str, str]]) -> int:
+    """Put back every owner's section the agent changed, moved out or deleted with its page."""
+    restored = 0
+    for path, (old_text, section) in before.items():
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else None
+        m = OWNER_SECTION.search(text) if text is not None else None
+        if m and m.group(0).strip() == section.strip():
+            continue
+        if text is None:
+            new = old_text
+        elif m:
+            new = text[: m.start()] + section + text[m.end():]
+        else:
+            new = text.rstrip("\n") + "\n\n" + section.rstrip("\n") + "\n"
+        atomic_write(path, new)
+        log.warning("owner section restored: %s", path.name)
+        restored += 1
+    return restored
+
+
 def compile_block(cfg: Config, state: State, block: Block, files: list[str]) -> BlockResult:
     res = BlockResult()
     changed, removed = own_changes(cfg, state, block)
@@ -187,12 +223,15 @@ def compile_block(cfg: Config, state: State, block: Block, files: list[str]) -> 
     # Batches keep each Claude run's context small; stop if a batch makes no progress.
     while files or changed or removed:
         tg_batch, own_batch = files[: cfg.compile_batch], list(changed)[:OWN_BATCH]
+        kept = owner_sections(cfg.vault / block.wiki)
         try:
             reply = run_claude(cfg, block, build_prompt(cfg, block, tg_batch, own_batch, removed))
         except (RuntimeError, subprocess.TimeoutExpired) as exc:
             res.error = str(exc)[:300]
             log.error("compile %s failed: %s", block.key, res.error)
             break
+        finally:
+            res.restored += restore_owner_sections(kept)
         left = uncompiled(cfg, block)
         res.processed += len(files) - len(left)
         if (own_batch or removed) and DONE_MARK not in (reply or ""):

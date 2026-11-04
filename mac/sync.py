@@ -50,6 +50,9 @@ def report(cfg: config_mod.Config, c: CompileStats, t: TagStats | None = None) -
         tail = f", осталось {r.remaining}: {r.error}" if r.error else ""
         own = f", {r.notes} заметок" if r.notes else ""
         lines.append(f"📚 вики «{titles[key]}» {mark} {r.processed} записок{own}{tail}")
+        if r.restored:
+            lines.append(f"⚠️ вики «{titles[key]}»: агент тронул раздел «От владельца», "
+                         f"код вернул его на {r.restored} стр.")
     if not c.blocks:
         lines.append("📚 вики: новых записок нет")
     if t and (t.tagged or t.written or t.added or t.review or t.error):

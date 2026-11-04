@@ -35,6 +35,14 @@ def test_prompt_keeps_lists_out_and_points_people_to_a_live_query():
     text = comp.PROMPT.read_text(encoding="utf-8")
     assert "## Журнал дел" in text and "в вики их не копируй" in text
     assert "```tasks\n  not done\n  path includes Tasks/\n  description includes 👤 Имя\n  ```" in text
+    assert "Новую страницу ради одного запроса не заводи" in text
+    assert "Итог важнее начала" in text
+
+
+def test_prompt_never_touches_the_owners_section():
+    text = comp.PROMPT.read_text(encoding="utf-8")
+    assert "Раздел `## От владельца` пишет только владелец." in text
+    assert "Не меняй, не переноси, не сокращай и не удаляй его" in text
 
 
 def test_compile_marks_progress_and_backs_up(cfg, state, tmp_path, monkeypatch):
@@ -291,3 +299,55 @@ def test_records_and_notes_are_compiled_together(cfg, state, tmp_path, monkeypat
     monkeypatch.setattr(comp, "run_claude", both)
     r = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
     assert (r.processed, r.notes, r.remaining, r.error) == (1, 1, 0, None)
+
+
+OWNER = "## От владельца\nЛидеры — это руководители направлений.\n### Состав\n- Иванов\n"
+
+
+def page(cfg, name, text):
+    p = cfg.vault / "Wiki/Work" / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def test_owner_section_survives_whatever_the_agent_does(cfg, state, monkeypatch):
+    raw(cfg, "a.md")
+    edited = page(cfg, "лидеры.md", f"# лидеры\n\n{OWNER}\n## Дела\nзапрос\n")
+    dropped = page(cfg, "Иванов.md", f"# Иванов\n## Текущее состояние\n- факт\n\n{OWNER}")
+    deleted = page(cfg, "Петров.md", f"# Петров\n{OWNER}")
+    untouched = page(cfg, "Мысли.md", "# Мысли\n")
+
+    def agent(cfg_, block, prompt):
+        edited.write_text(edited.read_text().replace("руководители направлений", "РУКОВОДИТЕЛИ"))
+        dropped.write_text("# Иванов\n## Текущее состояние\n- факт\n- новый факт\n")
+        deleted.unlink()
+        untouched.write_text("# Мысли\n- новая\n")
+        raw(cfg, "a.md", compiled="true")
+        return "ГОТОВО"
+
+    monkeypatch.setattr(comp, "run_claude", agent)
+    res = comp.compile_block(cfg, state, cfg.blocks["work"], ["Inbox/Work/a.md"])
+    assert res.restored == 3 and res.error is None
+    assert OWNER in edited.read_text() and edited.read_text().endswith("## Дела\nзапрос\n")
+    assert dropped.read_text() == f"# Иванов\n## Текущее состояние\n- факт\n- новый факт\n\n{OWNER}"
+    assert deleted.read_text() == f"# Петров\n{OWNER}"
+    assert untouched.read_text() == "# Мысли\n- новая\n"
+    assert "код вернул его на 3 стр." in sync.report(cfg, comp.CompileStats(blocks={"work": res}))
+
+
+def test_agent_may_edit_the_rest_of_the_page_and_a_failed_run_still_restores(cfg, state, monkeypatch):
+    raw(cfg, "a.md")
+    moved = page(cfg, "лидеры.md", f"# лидеры\n{OWNER}")
+    broken = page(cfg, "Иванов.md", f"# Иванов\n{OWNER}")
+
+    def agent(cfg_, block, prompt):
+        moved.write_text(f"# лидеры\n## Текущее состояние\n- факт\n\n{OWNER}")
+        broken.write_text("# Иванов\n## От владельца\nпереписано\n")
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr(comp, "run_claude", agent)
+    res = comp.compile_block(cfg, state, cfg.blocks["work"], ["Inbox/Work/a.md"])
+    assert res.error == "timeout" and res.restored == 1
+    assert moved.read_text() == f"# лидеры\n## Текущее состояние\n- факт\n\n{OWNER}"
+    assert broken.read_text() == f"# Иванов\n{OWNER}"

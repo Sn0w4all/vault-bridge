@@ -38,10 +38,10 @@ def archive(*names):
     return buf.getvalue()
 
 
-def fake_ssh(monkeypatch, payload=None, fail=False):
+def fake_ssh(monkeypatch, payload=None, fail=False, stderr=b""):
     def run(cmd, stdout=None, **kw):
         if fail:
-            raise subprocess.CalledProcessError(255, cmd)
+            raise subprocess.CalledProcessError(255, cmd, stderr=stderr)
         stdout.write(payload)
 
     monkeypatch.setattr(g.subprocess, "run", run)
@@ -370,3 +370,30 @@ def test_no_config_means_no_snapshot(home, monkeypatch):
     fake_ssh(monkeypatch, archive("./bridge.db", "./env", "./google-sa.json"))
     assert g.run(TODAY) == []
     assert not g.SNAPSHOTS.exists()
+
+
+def test_failed_backup_says_why_instead_of_the_command(home, monkeypatch):
+    err = b"debug1: x\nclient_loop: send disconnect: Broken pipe\n"
+    fake_ssh(monkeypatch, fail=True, stderr=err)
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    found = g.run(TODAY)
+    assert found == ["бэкап не получился: код 255: client_loop: send disconnect: Broken pipe"]
+
+
+def test_backup_that_failed_after_a_sleep_says_how_long_it_took(home, monkeypatch):
+    clock = iter([1_000.0, 1_000.0 + 114 * 60])
+    monkeypatch.setattr(g.time, "time", lambda: next(clock))
+    fake_ssh(monkeypatch, fail=True)
+    monkeypatch.setattr(g, "fetch_status", lambda: OK)
+    assert g.run(TODAY) == ["бэкап не получился: код 255 (шёл 114 мин, Mac мог уснуть)"]
+
+
+@pytest.mark.parametrize("exc,reason", [
+    (subprocess.TimeoutExpired(["ssh"], 300), "нет ответа за 300 с"),
+    (subprocess.CalledProcessError(1, ["ssh"], stderr="одна\n\nпоследняя\n\n"), "код 1: последняя"),
+    (subprocess.CalledProcessError(255, ["ssh"]), "код 255"),
+    (RuntimeError("в архиве нет: env"), "в архиве нет: env"),
+    (OSError(), "OSError"),
+])
+def test_failure_reason(exc, reason):
+    assert g.failure_reason(exc) == reason

@@ -41,6 +41,8 @@ MAX_DROP = 0.5
 # One failed hourly check may just be a Mac that woke up without network yet.
 FAILS_BEFORE_ALERT = 2
 REQUIRED = {"bridge.db", "env", "google-sa.json"}
+# A backup that failed after this long most likely lost its connection while the Mac slept.
+SLOW_BACKUP_MIN = 5
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", HOST]
 OBSIDIAN_BIN = "/Applications/Obsidian.app/Contents/MacOS/Obsidian"
 PROXY_HOST, PROXY_PORT = "127.0.0.1", 7890
@@ -165,6 +167,17 @@ def backup(today: dt.date) -> Path:
     return dest
 
 
+def failure_reason(exc: BaseException) -> str:
+    """What went wrong, without the command line that used to fill the whole message."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"нет ответа за {exc.timeout:.0f} с"
+    if isinstance(exc, subprocess.CalledProcessError):
+        err = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else exc.stderr or ""
+        last = next((line.strip() for line in reversed(err.splitlines()) if line.strip()), "")
+        return f"код {exc.returncode}" + (f": {last}" if last else "")
+    return str(exc) or type(exc).__name__
+
+
 def vault_path(path: Path | None = None) -> Path | None:
     try:
         raw = tomllib.loads((path or CONFIG).read_text(encoding="utf-8"))
@@ -267,12 +280,16 @@ def run(today: dt.date, force_backup: bool = False) -> list[str]:
                       f"restarts={status.get('vault_sync_restarts', '?')}\n")
 
     if not found and (force_backup or state.get("last_backup") != today.isoformat()):
+        # Wall clock on purpose: it keeps running while the Mac sleeps in the middle of a copy.
+        started = time.time()
         try:
             path = backup(today)
             state["last_backup"] = today.isoformat()
             log(f"backup ok: {path.name}, {path.stat().st_size} bytes")
         except (subprocess.SubprocessError, OSError, tarfile.TarError, RuntimeError) as exc:
-            found.append(f"бэкап не получился: {str(exc)[:120]}")
+            minutes = (time.time() - started) / 60
+            took = f" (шёл {minutes:.0f} мин, Mac мог уснуть)" if minutes >= SLOW_BACKUP_MIN else ""
+            found.append(f"бэкап не получился: {failure_reason(exc)[:200]}{took}")
 
     no_proxy = obsidian_problem()
     if no_proxy and restart_obsidian():

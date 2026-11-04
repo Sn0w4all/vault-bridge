@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # truth: the bot rewrites the files and reads the owner's edits back.
     task_files: bool = False
     vault_tasks: str = "TWH/Tasks"
+    # Once a day the bot writes what happened to tasks and reminders into Inbox, so the wiki
+    # learns from the tracker and the calendar too (bridge/journal.py).
+    task_journal: bool = False
     # `ob` runs as the image's `node` user; -1 leaves ownership alone.
     vault_uid: int = 1000
 

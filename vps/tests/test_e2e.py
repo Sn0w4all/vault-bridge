@@ -1123,3 +1123,37 @@ async def test_web_shows_the_bot_down_and_works_when_it_returns(site):
     env.api = TestServer(build_app(env.bot), port=port)
     await env.api.start_server()
     assert (await env.web.get("/work")).status == 200
+
+
+# --- the journal for the wiki (bridge/journal.py) -------------------------------------------
+from bridge import journal  # noqa: E402
+
+
+async def test_task_and_reminder_reach_the_wiki_journal_day_by_day(writing, monkeypatch):
+    env = writing
+    monkeypatch.setattr(db, "now", lambda: env.now.astimezone(dt.UTC).isoformat(timespec="seconds"))
+    env.answers["до пятницы отчёт Руслану"] = {
+        "title": "Отчёт Руслану", "due": "2026-11-06", "person": "Руслан", "waiting": False}
+    env.answers["в пятницу созвон с Ивановым"] = {
+        "title": "Созвон с Ивановым", "date": "2026-11-06", "time": "11:00", "duration_min": None,
+        "assumption": None, "clarification": None}
+    env.answers["Созвон с Ивановым"] = {"area": "work"}
+    await env.write(5, WORK, "до пятницы отчёт Руслану")
+    await env.write(6, settings.topic_reminders, "в пятницу созвон с Ивановым")
+    assert await journal.write_due() == 0                      # Monday is not over yet
+
+    env.now = MONDAY + dt.timedelta(days=1)
+    await env.tap("✅ Готово")
+    assert await journal.write_due() == 1
+    monday = (env.inbox / "Work/2026-11-02_дела.md").read_text()
+    assert "## Новые задачи\n- Отчёт Руслану · срок 06.11.2026 · 👤 Руслан · [сообщение]" in monday
+    assert "## Напоминания в календаре\n- Созвон с Ивановым · Пт 6 ноября, 11:00–11:30" in monday
+    assert not (env.inbox / "Pers").exists()
+
+    env.now = MONDAY + dt.timedelta(days=2)
+    assert await journal.write_due() == 1
+    tuesday = (env.inbox / "Work/2026-11-03_дела.md").read_text()
+    assert "## Сделано\n- Отчёт Руслану" in tuesday and "Новые задачи" not in tuesday
+    assert await vault.write_pending(env.bot) == 0             # the Telegram queue is untouched
+    assert monday == (env.inbox / "Work/2026-11-02_дела.md").read_text()   # written once
+

@@ -102,6 +102,24 @@ async def init_db() -> None:
             )
             """
         )
+        # What changed in a task and when: the daily journal for the wiki is built from it.
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS task_events (
+                id      INTEGER PRIMARY KEY,
+                task_id INTEGER NOT NULL,
+                at      TEXT    NOT NULL,
+                field   TEXT    NOT NULL,
+                old     TEXT,
+                new     TEXT
+            )
+            """
+        )
+        await db.execute("CREATE INDEX IF NOT EXISTS task_events_at ON task_events (at)")
+        # work | personal, chosen by the model for the journal; added after the table existed.
+        cols = {r[1] async for r in await db.execute("PRAGMA table_info(reminders)")}
+        if "area" not in cols:
+            await db.execute("ALTER TABLE reminders ADD COLUMN area TEXT")
         await db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
         await db.execute(
             """
@@ -294,7 +312,7 @@ async def oldest_undelivered() -> str | None:
 # --- reminders (topic → Google Calendar) ------------------------------------------------
 # status: new | retry (transient failure) | done | needs_info (asked the user) | failed | deleted
 _REMINDER_COLS = {"text", "voice", "status", "event_id", "title", "summary",
-                  "reply_msg_id", "attempts", "last_error"}
+                  "reply_msg_id", "attempts", "last_error", "area"}
 
 
 def _reminder(r: aiosqlite.Row | None) -> dict[str, Any] | None:
@@ -357,6 +375,18 @@ async def reminder_update(chat_id: int, msg_id: int, **fields: Any) -> None:
         await db.commit()
 
 
+async def reminders_created_between(start: str, end: str) -> list[dict[str, Any]]:
+    """Reminders put into the calendar in [start, end): the journal's calendar part."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM reminders WHERE status = 'done' AND created_at >= ? AND created_at < ?"
+            " ORDER BY created_at, msg_id",
+            (start, end),
+        ) as cur:
+            return [r for r in (_reminder(x) for x in await cur.fetchall()) if r]
+
+
 async def reminders_unfinished() -> list[dict[str, Any]]:
     """Rows a crash or a transient failure left in 'new' or 'retry'."""
     async with aiosqlite.connect(_DB_PATH) as db:
@@ -373,6 +403,27 @@ async def reminders_unfinished() -> list[dict[str, Any]]:
 # chat_id and msg_id stay empty for a task that did not come from Telegram.
 _TASK_COLS = {"title", "status", "due", "person", "parse_state", "reply_msg_id",
               "attempts", "last_error", "closed_at"}
+# Changes of these reach the journal; the rest is the bot's own bookkeeping.
+_TRACKED = ("title", "status", "due", "person")
+
+
+async def _log_changes(
+    db: aiosqlite.Connection, task_id: int, fields: dict[str, Any], ts: str
+) -> None:
+    """Record tracked fields whose value differs from the stored one. Same transaction."""
+    tracked = [f for f in _TRACKED if f in fields]
+    if not tracked:
+        return
+    async with db.execute(
+        f"SELECT {', '.join(tracked)} FROM tasks WHERE id = ?", (task_id,)
+    ) as cur:
+        row = await cur.fetchone()
+    if row is None:
+        return
+    await db.executemany(
+        "INSERT INTO task_events (task_id, at, field, old, new) VALUES (?, ?, ?, ?, ?)",
+        [(task_id, ts, f, old, fields[f]) for f, old in zip(tracked, row) if old != fields[f]],
+    )
 
 
 def _task(r: aiosqlite.Row) -> dict[str, Any]:
@@ -387,6 +438,12 @@ async def task_upsert(
     """Create a task or take in an edit; an edit keeps its status, due date and card."""
     ts = now()
     async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute(
+            "SELECT id FROM tasks WHERE chat_id = ? AND msg_id = ?", (chat_id, msg_id)
+        ) as found:
+            existing = await found.fetchone()
+        if existing:
+            await _log_changes(db, int(existing[0]), {"title": title}, ts)
         cur = await db.execute(
             """
             INSERT INTO tasks (area, chat_id, msg_id, text, title, voice, created_at, updated_at)
@@ -437,11 +494,51 @@ async def task_update(task_id: int, **fields: Any) -> None:
     if bad:
         raise ValueError(f"unknown task columns: {sorted(bad)}")
     sets = ", ".join(f"{k} = ?" for k in fields) + ", updated_at = ?"
+    ts = now()
     async with aiosqlite.connect(_DB_PATH) as db:
+        await _log_changes(db, task_id, fields, ts)
         await db.execute(
-            f"UPDATE tasks SET {sets} WHERE id = ?", (*fields.values(), now(), task_id)
+            f"UPDATE tasks SET {sets} WHERE id = ?", (*fields.values(), ts, task_id)
         )
         await db.commit()
+
+
+async def task_events_between(start: str, end: str) -> list[dict[str, Any]]:
+    """Changes in [start, end), UTC ISO strings, oldest first."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM task_events WHERE at >= ? AND at < ? ORDER BY at, id", (start, end)
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def tasks_touched_between(start: str, end: str) -> list[dict[str, Any]]:
+    """Tasks created, closed or changed in [start, end)."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT * FROM tasks
+            WHERE created_at >= ?1 AND created_at < ?2
+               OR closed_at >= ?1 AND closed_at < ?2
+               OR id IN (SELECT task_id FROM task_events WHERE at >= ?1 AND at < ?2)
+            ORDER BY created_at, id
+            """,
+            (start, end),
+        ) as cur:
+            return [_task(r) for r in await cur.fetchall()]
+
+
+async def first_tracked_at() -> str | None:
+    """When the oldest task or reminder appeared: where the journal starts."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute(
+            "SELECT min(at) FROM (SELECT min(created_at) AS at FROM tasks "
+            "UNION ALL SELECT min(created_at) FROM reminders)"
+        ) as cur:
+            row = await cur.fetchone()
+    return row[0] if row and row[0] else None
 
 
 async def tasks_active(area: str) -> list[dict[str, Any]]:

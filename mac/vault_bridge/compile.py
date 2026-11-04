@@ -28,6 +28,8 @@ TOOLS = "Read,Write,Edit,Glob,Grep"
 DONE_MARK = "ГОТОВО"
 # Own notes are long, unlike Telegram records, so fewer fit into one run.
 OWN_BATCH = 10
+# What the bot writes into Inbox: Telegram records and the daily journal of tasks and reminders.
+INBOX_SOURCES = ("tg", "journal")
 # Notes hold forwarded text from anyone, so the agent gets least privilege: only these
 # tools, no MCP, no user settings (they re-enable Bash), and only this block's folders.
 # Claude Code may read its working directory by default, hence the explicit denials.
@@ -53,7 +55,7 @@ def uncompiled(cfg: Config, block: Block) -> list[str]:
     out = []
     for p in sorted(inbox.glob("*.md")):
         meta, _ = split_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
-        if meta.get("source") == "tg" and meta.get("compiled") != "true":
+        if meta.get("source") in INBOX_SOURCES and meta.get("compiled") != "true":
             out.append(p.relative_to(cfg.vault).as_posix())
     return out
 

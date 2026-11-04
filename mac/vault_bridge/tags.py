@@ -166,7 +166,9 @@ def collect(cfg: Config) -> list[Note]:
     for key, path, own in found:
         text = path.read_bytes().decode("utf-8", errors="replace")
         meta, body = split_frontmatter(text)
-        if "\r\n" in text or not body.strip() or meta.get("deleted") == "true":
+        # A journal mixes the day's tasks of every kind: one set of tags would not fit it.
+        if "\r\n" in text or not body.strip() or meta.get("deleted") == "true" \
+                or meta.get("source") == "journal":
             continue
         if own and (meta.get("source") == "tg" or time.time() - path.stat().st_mtime < MIN_AGE_SEC):
             continue

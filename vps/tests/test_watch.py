@@ -195,3 +195,19 @@ async def test_status_command_shows_the_checks(env):
     await all_done()
     await handlers.cmd_status(msg)
     assert "проверки сервера в порядке" in replies[1]
+
+
+async def test_journal_that_fell_behind_is_found_and_a_written_one_is_fine(env, monkeypatch):
+    monkeypatch.setattr(settings, "task_journal", True)
+    await all_done()
+    assert await watch.problems(MONDAY) == []                  # nothing to write about yet
+    await db.task_create("work", -1, "Отчёт", "open", None, None)
+    await db.kv_set("journal_day", "2026-10-30")
+    assert await watch.problems(MONDAY) == ["журнал дел для вики не записан, последний день: 2026-10-30"]
+    await db.kv_set("journal_day", "2026-11-01")
+    assert await watch.problems(MONDAY) == []
+    assert await watch.problems(MONDAY.replace(hour=0)) == []  # before the grace hour
+    monkeypatch.setattr(settings, "task_journal", False)
+    await db.kv_set("journal_day", "2026-10-30")
+    assert await watch.problems(MONDAY) == []
+

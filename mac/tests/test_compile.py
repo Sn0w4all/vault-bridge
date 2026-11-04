@@ -21,6 +21,22 @@ def test_uncompiled_lists_only_pending(cfg):
     assert uncompiled(cfg, cfg.blocks["work"]) == ["Inbox/Work/a.md"]
 
 
+def test_daily_journal_is_compiled_like_a_telegram_record(cfg):
+    journal = cfg.vault / "Inbox/Work/2026-11-02_дела.md"
+    journal.parent.mkdir(parents=True)
+    journal.write_text("---\nsource: journal\nblock: work\ncompiled: false\n---\n## Сделано\n- Отчёт\n")
+    raw(cfg, "a.md")
+    other = cfg.vault / "Inbox/Work/b.md"
+    other.write_text("---\nsource: chat\ncompiled: false\n---\nbody")
+    assert uncompiled(cfg, cfg.blocks["work"]) == ["Inbox/Work/2026-11-02_дела.md", "Inbox/Work/a.md"]
+
+
+def test_prompt_keeps_lists_out_and_points_people_to_a_live_query():
+    text = comp.PROMPT.read_text(encoding="utf-8")
+    assert "## Журнал дел" in text and "в вики их не копируй" in text
+    assert "```tasks\n  not done\n  path includes Tasks/\n  description includes 👤 Имя\n  ```" in text
+
+
 def test_compile_marks_progress_and_backs_up(cfg, state, tmp_path, monkeypatch):
     raw(cfg, "a.md")
     (cfg.vault / "Wiki/Work").mkdir(parents=True)

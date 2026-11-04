@@ -154,7 +154,9 @@ def test_service_pages_canvas_deleted_and_empty_are_left_alone(env):
     cfg, state = env
     skip = [write(cfg, "Wiki/Work/index.md", "кц"), write(cfg, "Wiki/Work/log.md", "кц"),
             write(cfg, "Work/карта.canvas", '{"nodes": ["кц"]}'),
-            inbox(cfg, deleted="true"), write(cfg, "Work/пусто.md", "\n")]
+            inbox(cfg, deleted="true"), write(cfg, "Work/пусто.md", "\n"),
+            write(cfg, "Inbox/Work/2026-11-02_дела.md",
+                  "---\nsource: journal\ncompiled: true\n---\n## Сделано\n- Отчёт про кц\n")]
     before = [f.read_text() for f in skip]
     model = Model(KC)
     tag_all(cfg, state, model, DAY)

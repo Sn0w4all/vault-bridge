@@ -101,12 +101,34 @@ class LlmError(Exception):
         self.permanent = permanent
 
 
+AREA_SYSTEM = """Ты относишь напоминание к одному из двух списков и вызываешь save_area.
+work — работа: коллеги, проекты, встречи и созвоны по работе, отчёты, клиенты.
+personal — всё остальное: семья, здоровье, дом, покупки, машина, свои дела.
+Если не ясно, выбирай personal."""
+
+AREA_TOOL: dict[str, Any] = {
+    "name": "save_area",
+    "description": "Сохранить список, к которому относится напоминание.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"area": {"type": "string", "enum": ["work", "personal"]}},
+        "required": ["area"],
+    },
+}
+
+
 def now_local() -> dt.datetime:
     return dt.datetime.now(ZoneInfo(settings.tz))
 
 
 async def parse_reminder(text: str, now: dt.datetime | None = None) -> dict[str, Any]:
     return await _forced_tool(SYSTEM, TOOL, text, now or now_local())
+
+
+async def reminder_area(text: str) -> str:
+    """work or personal; anything else the model returns counts as personal."""
+    raw = await _forced_tool(AREA_SYSTEM, AREA_TOOL, text, now_local())
+    return "work" if raw.get("area") == "work" else "personal"
 
 
 async def parse_task(text: str, now: dt.datetime | None = None) -> dict[str, Any]:

@@ -44,6 +44,12 @@ async def problems(now: dt.datetime) -> list[str]:
     if settings.publish_notes and now.hour > settings.publish_hour:
         if await db.kv_get("publish_day") != today:
             found.append("заметки сегодня не отправлены в Telegram")
+    # Yesterday's journal is due after midnight; an hour covers a slow model.
+    if settings.task_journal and settings.vault_dir and now.hour >= 1:
+        yesterday = (now.date() - dt.timedelta(days=1)).isoformat()
+        last = await db.kv_get("journal_day")
+        if (last or "") < yesterday and await db.first_tracked_at():
+            found.append(f"журнал дел для вики не записан, последний день: {last or 'нет'}")
     if now.hour > settings.digest_hour:
         for area, topic in settings.task_topics.items():
             weekend = area == "work" and now.weekday() >= 5

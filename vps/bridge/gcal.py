@@ -127,6 +127,23 @@ class GoogleCalendar:
         if status not in (200, 204, 404, 410):
             raise self._fail(status, data)
 
+    async def list_events(self, time_min: str, time_max: str) -> list[dict[str, Any]]:
+        """Every event between two RFC 3339 instants, recurring ones as single instances."""
+        items: list[dict[str, Any]] = []
+        token = ""
+        while True:
+            query = (f"/events?singleEvents=true&maxResults=2500&timeMin={quote(time_min)}"
+                     f"&timeMax={quote(time_max)}")
+            if token:
+                query += f"&pageToken={quote(token)}"
+            status, data = await self._request("GET", query)
+            if status != 200:
+                raise self._fail(status, data)
+            items += [e for e in data.get("items", []) if e.get("status") != "cancelled"]
+            token = str(data.get("nextPageToken") or "")
+            if not token:
+                return items
+
     async def check(self) -> None:
         """Cheap access probe: lists one event. Raises CalendarError if the calendar is unusable."""
         status, data = await self._request("GET", "/events?maxResults=1")

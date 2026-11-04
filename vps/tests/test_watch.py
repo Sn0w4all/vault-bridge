@@ -26,6 +26,7 @@ async def env(tmp_path, monkeypatch):
     bot.send_message = AsyncMock(return_value=SimpleNamespace(message_id=1))
     pings = AsyncMock()
     monkeypatch.setattr(watch, "_ping", pings)
+    await db.kv_set("calendar_synced_at", dt.datetime.now(dt.timezone.utc).isoformat())
     return SimpleNamespace(bot=bot, pings=pings)
 
 
@@ -209,5 +210,14 @@ async def test_journal_that_fell_behind_is_found_and_a_written_one_is_fine(env, 
     assert await watch.problems(MONDAY.replace(hour=0)) == []  # before the grace hour
     monkeypatch.setattr(settings, "task_journal", False)
     await db.kv_set("journal_day", "2026-10-30")
+    assert await watch.problems(MONDAY) == []
+
+
+async def test_calendar_copy_that_stopped_reading_is_found(env, monkeypatch):
+    await all_done()
+    old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+    await db.kv_set("calendar_synced_at", old.isoformat())
+    assert await watch.problems(MONDAY) == ["календарь Google не читается больше часа"]
+    monkeypatch.setattr(settings, "google_calendar_id", "")       # calendar off: nothing to read
     assert await watch.problems(MONDAY) == []
 

@@ -1,4 +1,9 @@
-"""Routes of the web service. It keeps no data: every page asks the bot's API."""
+"""Routes of the web service. It keeps no data: every page asks the bot's API.
+
+Pages: «Сегодня» (/), «Задачи» (/tasks?f=all|work|personal|archive), «Календарь» (/calendar),
+the task's page (/task/{id}). One form, /add, makes a task or a reminder. The addresses of the
+first version (/work, /archive/work, /calendar/day/…) send the browser to the new ones.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -9,6 +14,7 @@ import ssl
 import time
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import structlog
@@ -20,12 +26,15 @@ from web.config import WebSettings
 
 log = structlog.get_logger(__name__)
 
+HERE = Path(__file__).parent
 COOKIE = "vb_session"
-PUBLIC = {"/login", "/style.css", "/favicon.ico", "/favicon.svg"}
-# Where a form may send the browser back to: our own pages only, never a full address.
-_BACK = re.compile(r"^/(work|personal|archive/(work|personal)|task/\d+)$")
-CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
-       "frame-ancestors 'none'; base-uri 'none'")
+PUBLIC = {"/login", "/style.css", "/app.js", "/favicon.ico", "/favicon.svg"}
+FONTS = {p.name for p in (HERE / "fonts").glob("*.woff2")}
+# Where a form may send the browser back to: our own pages only, in the spelling views use.
+_BACK = re.compile(r"^/(|tasks\?f=(all|work|personal|archive)|task/\d+"
+                   r"|calendar\?m=\d{4}-\d{2}&day=\d{4}-\d{2}-\d{2}&f=(all|work|personal))$")
+CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self';"
+       " connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 CERT_CHECK_SEC = 3600
 
 _CFG = web.AppKey("cfg", WebSettings)
@@ -58,6 +67,8 @@ async def bot_call(app: web.Application, method: str, path: str,
                 return None
             if resp.status == 400:
                 raise BotRefused(await resp.text())
+            if resp.status == 502 and await resp.text() == "calendar":
+                raise BotRefused("calendar")  # Google refused, the bot itself is fine
             if resp.status != 200:
                 raise BotDown(f"HTTP {resp.status}")
             return await resp.json()
@@ -94,13 +105,18 @@ async def headers(request: web.Request, handler):  # type: ignore[no-untyped-def
         # check below refuses them. Links to Telegram carry rel=noreferrer instead.
         "Referrer-Policy": "same-origin",
         "X-Frame-Options": "DENY",
-        "Cache-Control": "no-store",
     })
+    if "Cache-Control" not in resp.headers:
+        resp.headers["Cache-Control"] = "no-store"
     if request.app[_SECURE]:
         resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     if isinstance(resp, web.HTTPException):
         raise resp
     return resp
+
+
+def _public(path: str) -> bool:
+    return path in PUBLIC or path.startswith("/fonts/")
 
 
 @web.middleware
@@ -110,7 +126,7 @@ async def guard(request: web.Request, handler):  # type: ignore[no-untyped-def]
     cookie = request.cookies.get(COOKIE, "")
     logged_in = sessions.valid(cookie)
     request[_SESSION] = cookie if logged_in else ""
-    if request.path not in PUBLIC and not logged_in:
+    if not _public(request.path) and not logged_in:
         if request.method == "GET":
             raise web.HTTPSeeOther("/login")
         raise web.HTTPForbidden()
@@ -127,21 +143,31 @@ async def guard(request: web.Request, handler):  # type: ignore[no-untyped-def]
     return await handler(request)
 
 
-async def style(_: web.Request) -> web.Response:
-    return web.FileResponse(Path(__file__).with_name("style.css"))
+def _static(name: str, cache: bool = False):  # type: ignore[no-untyped-def]
+    async def handler(_: web.Request) -> web.StreamResponse:
+        resp = web.FileResponse(HERE / name)
+        if cache:
+            resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+    return handler
+
+
+async def font(request: web.Request) -> web.StreamResponse:
+    name = request.match_info["name"]
+    if name not in FONTS:
+        raise web.HTTPNotFound()
+    resp = web.FileResponse(HERE / "fonts" / name, headers={"Content-Type": "font/woff2"})
+    resp.headers["Cache-Control"] = "public, max-age=2592000, immutable"
+    return resp
 
 
 async def favicon(_: web.Request) -> web.Response:
     return web.Response(status=204)
 
 
-async def favicon_svg(_: web.Request) -> web.Response:
-    return web.FileResponse(Path(__file__).with_name("favicon.svg"))
-
-
 async def login_page(request: web.Request) -> web.Response:
     if request[_SESSION]:
-        raise web.HTTPSeeOther("/work")
+        raise web.HTTPSeeOther("/")
     return _html(views.login())
 
 
@@ -157,7 +183,7 @@ async def login(request: web.Request) -> web.Response:
         return _html(views.login(error="password"), 401)
     app[_THROTTLE].passed()
     log.info("web_login", ip=request.remote)
-    resp = web.HTTPSeeOther("/work")
+    resp = web.HTTPSeeOther("/")
     resp.set_cookie(COOKIE, app[_SESSIONS].issue(), max_age=app[_SESSIONS].max_age,
                     secure=app[_SECURE], httponly=True, samesite="Lax", path="/")
     raise resp
@@ -169,42 +195,70 @@ async def logout(_: web.Request) -> web.Response:
     raise resp
 
 
-async def home(_: web.Request) -> web.Response:
-    raise web.HTTPSeeOther("/work")
+def _today(request: web.Request) -> dt.date:
+    return dt.datetime.now(ZoneInfo(request.app[_CFG].tz)).date()
 
 
-def _area(request: web.Request) -> str:
-    area = request.match_info["area"]
-    if area not in views.AREAS:
+def _due(raw: Any, request: web.Request) -> str:
+    """The form's «дд.мм» as an ISO date; the year is guessed, see views.parse_due."""
+    return views.parse_due(str(raw or ""), _today(request))
+
+
+def _back(form: Any, fallback: str = "/") -> str:
+    back = str(form.get("back", ""))
+    return back if _BACK.match(back) else fallback
+
+
+def _with_error(back: str, code: str) -> str:
+    return f"{back}{'&' if '?' in back else '?'}error={code}"
+
+
+# --- pages ------------------------------------------------------------------------------------
+async def today(request: web.Request) -> web.Response:
+    day = _today(request)
+    tasks = await bot_call(request.app, "GET", "/tasks", area="all")
+    week = await bot_call(request.app, "GET", "/calendar", first=day.isoformat(),
+                          last=(day + dt.timedelta(days=views.AHEAD_DAYS - 1)).isoformat())
+    assert tasks is not None and week is not None
+    return _html(views.today_page(tasks, week, _csrf(request), request.query.get("error")))
+
+
+async def tasks_page(request: web.Request) -> web.Response:
+    f = request.query.get("f", "all")
+    if f not in views.FILTERS:
         raise web.HTTPNotFound()
-    return area
+    if f == "archive":
+        data = await bot_call(request.app, "GET", "/tasks", area="all", closed="1")
+        assert data is not None
+        data["tasks"].sort(key=lambda t: t["closed_at"] or "", reverse=True)
+        data["tasks"] = data["tasks"][:100]
+    else:
+        data = await bot_call(request.app, "GET", "/tasks", area=f)
+        assert data is not None
+    return _html(views.tasks_page(f, data, _csrf(request), request.query.get("error")))
 
 
-async def task_list(request: web.Request) -> web.Response:
-    area = _area(request)
-    data = await bot_call(request.app, "GET", "/tasks", area=area)
-    assert data is not None
-    return _html(views.task_list(area, data, _csrf(request), request.query.get("error")))
-
-
-async def archive(request: web.Request) -> web.Response:
-    area = _area(request)
-    data = await bot_call(request.app, "GET", "/tasks", area=area, closed="1")
-    assert data is not None
-    return _html(views.archive(area, data, _csrf(request)))
-
-
-async def add(request: web.Request) -> web.Response:
-    area = _area(request)
-    form = await request.post()
-    body = {"area": area, "title": form.get("title", ""), "due": form.get("due", ""),
-            "person": form.get("person", ""),
-            "status": "waiting" if form.get("waiting") else "open"}
+def _day_of(raw: str) -> dt.date:
     try:
-        await bot_call(request.app, "POST", "/tasks", body)
-    except BotRefused as exc:
-        raise web.HTTPSeeOther(f"/{area}?error={_code(exc)}") from None
-    raise web.HTTPSeeOther(f"/{area}")
+        return dt.date.fromisoformat(raw)
+    except ValueError:
+        raise web.HTTPNotFound() from None
+
+
+async def calendar_page(request: web.Request) -> web.Response:
+    f = request.query.get("f", "all")
+    if f not in ("all", *views.AREAS):
+        raise web.HTTPNotFound()
+    today = _today(request)
+    day = _day_of(request.query["day"]) if request.query.get("day") else None
+    month = views.month_of(request.query.get("m") or (day and f"{day:%Y-%m}"), today)
+    if day is None or (day.year, day.month) != (month.year, month.month):
+        day = today if (today.year, today.month) == (month.year, month.month) else month
+    first, last = views.grid_bounds(month)
+    data = await bot_call(request.app, "GET", "/calendar",
+                          first=first.isoformat(), last=last.isoformat())
+    assert data is not None
+    return _html(views.calendar_page(f, month, day, data, _csrf(request), request.query.get("error")))
 
 
 def _task_id(request: web.Request) -> int:
@@ -222,11 +276,47 @@ async def task_page(request: web.Request) -> web.Response:
     return _html(views.edit(data["task"], today, _csrf(request), request.query.get("error")))
 
 
+# --- actions -------------------------------------------------------------------------------------
+async def add(request: web.Request) -> web.Response:
+    """The quick-add line: a task, or a reminder for the calendar."""
+    form = await request.post()
+    back = _back(form)
+    try:
+        due = _due(form.get("due"), request)
+    except ValueError:
+        raise web.HTTPSeeOther(_with_error(back, "due")) from None
+    if form.get("kind") == "reminder" and not due:
+        raise web.HTTPSeeOther(_with_error(back, "date"))
+    try:
+        if form.get("kind") == "reminder":
+            # Common, as in Telegram: the bot picks the list itself.
+            body = {k: str(form.get(k, "")) for k in ("title", "time", "duration_min")}
+            await bot_call(request.app, "POST", "/reminders", body | {"date": due})
+        else:
+            await bot_call(request.app, "POST", "/tasks", {
+                "area": str(form.get("area", "")), "title": str(form.get("title", "")),
+                "due": due, "person": str(form.get("person", "")),
+                "status": "waiting" if form.get("waiting") else "open"})
+    except BotRefused as exc:
+        raise web.HTTPSeeOther(_with_error(back, _code(exc))) from None
+    raise web.HTTPSeeOther(back)
+
+
 async def change(request: web.Request) -> web.Response:
     task_id = _task_id(request)
     form = await request.post()
-    if form.get("form") == "edit":
-        body = {k: str(form.get(k, "")) for k in ("title", "due", "person", "status")}
+    kind = form.get("form")
+    if kind == "edit":
+        body = {k: str(form.get(k, "")) for k in ("title", "person", "status")}
+        try:
+            body["due"] = _due(form.get("due"), request)
+        except ValueError:
+            raise web.HTTPSeeOther(f"/task/{task_id}?error=due") from None
+    elif kind == "move":
+        try:
+            body = {"due": _due(form.get("due"), request)}
+        except ValueError:
+            raise web.HTTPSeeOther(_with_error(_back(form), "due")) from None
     else:
         body = {"status": str(form.get("status", ""))}
     try:
@@ -235,8 +325,37 @@ async def change(request: web.Request) -> web.Response:
         raise web.HTTPSeeOther(f"/task/{task_id}?error={_code(exc)}") from None
     if found is None:
         return _html(views.failure("Такой задачи нет.", _csrf(request)), 404)
-    back = str(form.get("back", ""))
-    raise web.HTTPSeeOther(back if _BACK.match(back) else "/work")
+    raise web.HTTPSeeOther(_back(form))
+
+
+async def event_delete(request: web.Request) -> web.Response:
+    form = await request.post()
+    back = _back(form, "/calendar")
+    eid = str(form.get("id", ""))
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{1,1024}", eid):
+        raise web.HTTPNotFound()
+    try:
+        await bot_call(request.app, "POST", f"/calendar/events/{eid}/delete", {})
+    except BotRefused as exc:
+        raise web.HTTPSeeOther(_with_error(back, _code(exc))) from None
+    raise web.HTTPSeeOther(back)
+
+
+# --- addresses of the first version ----------------------------------------------------------------
+async def old_list(request: web.Request) -> web.Response:
+    area = request.match_info["area"]
+    if area not in ("all", *views.AREAS):
+        raise web.HTTPNotFound()
+    raise web.HTTPMovedPermanently(f"/tasks?f={area}")
+
+
+async def old_archive(_: web.Request) -> web.Response:
+    raise web.HTTPMovedPermanently("/tasks?f=archive")
+
+
+async def old_day(request: web.Request) -> web.Response:
+    day = _day_of(request.match_info["day"])
+    raise web.HTTPMovedPermanently(views.calendar_url(day.replace(day=1), day, "all"))
 
 
 async def _client(app: web.Application):  # type: ignore[no-untyped-def]
@@ -253,18 +372,24 @@ def build_app(cfg: WebSettings, secure: bool = True) -> web.Application:
     app[_SECURE] = secure
     app.cleanup_ctx.append(_client)
     app.add_routes([
-        web.get("/style.css", style),
+        web.get("/style.css", _static("style.css")),
+        web.get("/app.js", _static("app.js")),
+        web.get("/favicon.svg", _static("favicon.svg", cache=True)),
         web.get("/favicon.ico", favicon),
-        web.get("/favicon.svg", favicon_svg),
+        web.get("/fonts/{name}", font),
         web.get("/login", login_page),
         web.post("/login", login),
         web.post("/logout", logout),
-        web.get("/", home),
-        web.get("/archive/{area}", archive),
+        web.get("/", today),
+        web.get("/tasks", tasks_page),
+        web.get("/calendar", calendar_page),
         web.get("/task/{id}", task_page),
         web.post("/task/{id}", change),
-        web.get("/{area}", task_list),
-        web.post("/{area}/new", add),
+        web.post("/add", add),
+        web.post("/calendar/event/delete", event_delete),
+        web.get("/archive/{area}", old_archive),
+        web.get("/calendar/day/{day}", old_day),
+        web.get("/{area}", old_list),
     ])
     return app
 

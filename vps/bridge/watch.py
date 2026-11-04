@@ -50,6 +50,12 @@ async def problems(now: dt.datetime) -> list[str]:
         last = await db.kv_get("journal_day")
         if (last or "") < yesterday and await db.first_tracked_at():
             found.append(f"журнал дел для вики не записан, последний день: {last or 'нет'}")
+    # The web's calendar is a copy read every ten minutes: an hour without a read is a fault.
+    if settings.reminders_ready:
+        synced = await db.kv_get("calendar_synced_at")
+        age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(synced)) if synced else None
+        if age is None or age > dt.timedelta(hours=1):
+            found.append("календарь Google не читается больше часа")
     if now.hour > settings.digest_hour:
         for area, topic in settings.task_topics.items():
             weekend = area == "work" and now.weekday() >= 5

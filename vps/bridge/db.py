@@ -120,6 +120,24 @@ async def init_db() -> None:
         cols = {r[1] async for r in await db.execute("PRAGMA table_info(reminders)")}
         if "area" not in cols:
             await db.execute("ALTER TABLE reminders ADD COLUMN area TEXT")
+        # A copy of the Google calendar: Google stays the truth, the web reads this copy.
+        # start/ends: local "YYYY-MM-DD" for all-day events, local ISO date-time otherwise.
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gcal_events (
+                id         TEXT PRIMARY KEY,
+                title      TEXT    NOT NULL,
+                start      TEXT    NOT NULL,
+                ends       TEXT    NOT NULL,
+                all_day    INTEGER NOT NULL DEFAULT 0,
+                area       TEXT,
+                created_at TEXT,
+                link       TEXT,
+                seen_at    TEXT    NOT NULL
+            )
+            """
+        )
+        await db.execute("CREATE INDEX IF NOT EXISTS gcal_events_start ON gcal_events (start)")
         await db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
         await db.execute(
             """
@@ -343,6 +361,97 @@ async def reminder_upsert(chat_id: int, msg_id: int, text: str, voice: bool) -> 
     return row
 
 
+async def reminder_by_event(event_id: str) -> dict[str, Any] | None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM reminders WHERE event_id = ?", (event_id,)) as cur:
+            return _reminder(await cur.fetchone())
+
+
+# --- the copy of Google Calendar ---------------------------------------------------------
+_EVENT_COLS = ("id", "title", "start", "ends", "all_day", "area", "created_at", "link")
+
+
+async def event_save(event: dict[str, Any]) -> None:
+    """Insert or refresh one event; a known area is kept when the new copy has none."""
+    row = {k: event.get(k) for k in _EVENT_COLS} | {"all_day": int(bool(event.get("all_day")))}
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute(
+            f"""
+            INSERT INTO gcal_events ({", ".join(_EVENT_COLS)}, seen_at)
+            VALUES ({", ".join("?" for _ in _EVENT_COLS)}, ?)
+            ON CONFLICT (id) DO UPDATE SET
+                title = excluded.title, start = excluded.start, ends = excluded.ends,
+                all_day = excluded.all_day, link = excluded.link,
+                created_at = COALESCE(excluded.created_at, gcal_events.created_at),
+                area = COALESCE(excluded.area, gcal_events.area), seen_at = excluded.seen_at
+            """,
+            (*row.values(), now()),
+        )
+        await db.commit()
+
+
+async def event_set_area(event_id: str, area: str) -> None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute("UPDATE gcal_events SET area = ? WHERE id = ?", (area, event_id))
+        await db.commit()
+
+
+async def event_delete(event_id: str) -> None:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        await db.execute("DELETE FROM gcal_events WHERE id = ?", (event_id,))
+        await db.commit()
+
+
+async def events_forget_unseen(first: str, last: str, keep: set[str]) -> int:
+    """Drop copies of events that start in [first, last] but Google no longer returned."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        async with db.execute(
+            "SELECT id FROM gcal_events WHERE substr(start, 1, 10) BETWEEN ? AND ?", (first, last)
+        ) as cur:
+            gone = [r[0] for r in await cur.fetchall() if r[0] not in keep]
+        await db.executemany("DELETE FROM gcal_events WHERE id = ?", [(i,) for i in gone])
+        await db.commit()
+    return len(gone)
+
+
+async def events_between(first: str, last: str) -> list[dict[str, Any]]:
+    """Events starting on local days first..last, with the reminder behind each, if any."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT e.*, r.chat_id AS r_chat, r.msg_id AS r_msg FROM gcal_events e
+            LEFT JOIN reminders r ON r.event_id = e.id AND r.status = 'done'
+            WHERE substr(e.start, 1, 10) BETWEEN ? AND ? ORDER BY e.start, e.title
+            """,
+            (first, last),
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def events_without_area() -> list[dict[str, Any]]:
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM gcal_events WHERE area IS NULL") as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
+async def events_added_between(start: str, end: str) -> list[dict[str, Any]]:
+    """Events made in Google itself (not by the bot) whose creation falls in [start, end)."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT * FROM gcal_events WHERE created_at >= ? AND created_at < ?
+              AND id NOT IN (SELECT event_id FROM reminders WHERE event_id IS NOT NULL)
+            ORDER BY created_at, id
+            """,
+            (start, end),
+        ) as cur:
+            return [dict(r) for r in await cur.fetchall()]
+
+
 async def reminder_get(chat_id: int, msg_id: int) -> dict[str, Any] | None:
     async with aiosqlite.connect(_DB_PATH) as db:
         db.row_factory = aiosqlite.Row
@@ -539,6 +648,18 @@ async def first_tracked_at() -> str | None:
         ) as cur:
             row = await cur.fetchone()
     return row[0] if row and row[0] else None
+
+
+async def tasks_due_between(first: str, last: str) -> list[dict[str, Any]]:
+    """Tasks of both lists due on days first..last, dropped ones left out."""
+    async with aiosqlite.connect(_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM tasks WHERE due BETWEEN ? AND ? AND status != 'dropped'"
+            " ORDER BY due, status IN ('done'), created_at, id",
+            (first, last),
+        ) as cur:
+            return [_task(r) for r in await cur.fetchall()]
 
 
 async def tasks_active(area: str) -> list[dict[str, Any]]:

@@ -212,6 +212,11 @@ async def process(bot: Bot, chat_id: int, msg_id: int) -> None:
             body += f"\n({parsed.assumption})"
         await _answer(bot, row, body, react="👌", status="done", event_id=eid,
                       title=parsed.title, summary=format_when(parsed, now))
+        from bridge import calendar_sync  # imports this module
+        try:  # the web's copy only: the next read of Google brings it anyway
+            await calendar_sync.remember_reminder(eid, parsed, row.get("area"))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("reminder_copy_failed", msg_id=msg_id, error=repr(exc))
         log.info("reminder_created", msg_id=msg_id, when=format_when(parsed, now))
 
 
@@ -249,6 +254,8 @@ async def remove(bot: Bot, command: Message) -> None:
                 await command.reply(f"⚠️ Не удалось удалить событие из календаря: {str(exc)[:120]}")
                 return
         await db.reminder_update(chat_id, row["msg_id"], status="deleted")
+        if row["event_id"]:
+            await db.event_delete(row["event_id"])
     for mid in (row["msg_id"], row["reply_msg_id"], command.message_id):
         if mid:
             await tg.delete(bot, chat_id, mid)

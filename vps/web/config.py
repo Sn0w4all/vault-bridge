@@ -17,6 +17,8 @@ class WebSettings(BaseSettings):
     # fullchain.pem and privkey.pem; a renewed certificate is picked up without a restart.
     cert_dir: str = "/certs"
     session_days: int = 30
+    # A due date typed as «дд.мм» gets its year from today's date here.
+    tz: str = "Europe/Moscow"
 
     def missing(self) -> list[str]:
         names = {"WEB_PASSWORD_HASH": self.password_hash, "WEB_API_TOKEN": self.api_token}

@@ -91,14 +91,27 @@ class FakeTelegram(BaseSession):
 
 
 class FakeCalendar:
+    """Google Calendar: what the bot put in (`events`) and what was added in Google itself."""
+
     def __init__(self) -> None:
         self.events: dict[str, dict[str, Any]] = {}
+        self.refuse: gcal.CalendarError | None = None
 
     async def upsert(self, eid: str, body: dict[str, Any]) -> None:
+        if self.refuse:
+            raise self.refuse
         self.events[eid] = body
 
     async def delete(self, eid: str) -> None:
         self.events.pop(eid, None)
+
+    def add_in_google(self, eid: str, title: str, start: str, end: str, created: str) -> None:
+        self.events[eid] = {"summary": title, "start": {"dateTime": start}, "end": {"dateTime": end},
+                            "created": created, "htmlLink": f"https://calendar.google.com/{eid}"}
+
+    async def list_events(self, time_min: str, time_max: str) -> list[dict[str, Any]]:
+        return [{"id": eid, "created": "2026-11-02T06:00:00Z", **body}
+                for eid, body in self.events.items()]
 
 
 class Env:
@@ -987,7 +1000,7 @@ async def site(lists, monkeypatch):
                       bot_url=str(api.make_url("")).rstrip("/"))
     async with TestClient(TestServer(build_web(cfg, secure=False))) as client:
         await client.post("/login", data={"password": WEB_PASSWORD})
-        page = await (await client.get("/work")).text()
+        page = await (await client.get("/")).text()
         lists.csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
         lists.web = client
         lists.api = api
@@ -1005,7 +1018,9 @@ async def test_web_key_opens_the_task_routes_and_nothing_else(site, monkeypatch)
     client = site.web.session
     web_key = {"Authorization": "Bearer webkey"}
     assert (await client.get(site.api.make_url("/tasks?area=work"), headers=web_key)).status == 200
-    for path in ("/pending", "/health", "/published", "/tasksX"):
+    calendar = "/calendar?first=2026-11-01&last=2026-11-30"
+    assert (await client.get(site.api.make_url(calendar), headers=web_key)).status == 200
+    for path in ("/pending", "/health", "/published", "/tasksX", "/calendarX", "/remindersX"):
         assert (await client.get(site.api.make_url(path), headers=web_key)).status == 401, path
     resp = await client.post(site.api.make_url("/notify"), headers=web_key, json={"text": "x"})
     assert resp.status == 401
@@ -1018,8 +1033,9 @@ async def test_web_key_opens_the_task_routes_and_nothing_else(site, monkeypatch)
 
 async def test_task_added_in_the_web_gets_a_card_and_a_line_in_the_file(site):
     env = site
-    form = {"csrf": env.csrf, "title": "  Купить   бумагу ", "due": "2026-11-04", "person": ""}
-    await env.web.post("/work/new", data=form)
+    form = {"csrf": env.csrf, "back": "/tasks?f=work", "kind": "task", "area": "work",
+            "title": "  Купить   бумагу ", "due": "04.11.2026", "person": ""}
+    await env.web.post("/add", data=form)
     (task,) = await db.tasks_active("work")
     assert (task["title"], task["due"], task["person"], task["msg_id"]) == (
         "Купить бумагу", "2026-11-04", None, None)
@@ -1028,7 +1044,7 @@ async def test_task_added_in_the_web_gets_a_card_and_a_line_in_the_file(site):
     assert card.text == "☐ Купить бумагу\n📅 Ср 4 ноября"
     await taskfile.sync_once(env.bot)
     assert f"- [ ] Купить бумагу 📅 2026-11-04 🆔 {task['id']}" in env.work.read_text()
-    page = await (await env.web.get("/work")).text()
+    page = await (await env.web.get("/tasks?f=work")).text()
     assert "Купить бумагу" in page and f"https://t.me/c/777/{env.tg.next_id}" in page
 
 
@@ -1038,16 +1054,16 @@ async def test_telegram_task_closed_in_the_web_and_brought_back_from_the_archive
     await taskfile.sync_once(env.bot)
     assert "Отчёт 🆔 1" in env.work.read_text()
 
-    await press_web(env, 1, status="done", back="/work")
+    await press_web(env, 1, status="done", back="/tasks?f=work")
     assert (await db.task_get(1))["closed_at"] is not None
     assert env.tg.sent(EditMessageText)[-1].text == "✅ Отчёт"
     assert env.tg.latest_buttons() == {"↩ Вернуть": "task:1:open"}
     await taskfile.sync_once(env.bot)
     assert "Отчёт" not in env.work.read_text()
-    assert "Отчёт" not in await (await env.web.get("/work")).text()
-    assert "Отчёт" in await (await env.web.get("/archive/work")).text()
+    assert "Отчёт" not in await (await env.web.get("/tasks?f=work")).text()
+    assert "Отчёт" in await (await env.web.get("/tasks?f=archive")).text()
 
-    await press_web(env, 1, status="open", back="/archive/work")
+    await press_web(env, 1, status="open", back="/tasks?f=archive")
     assert (await db.task_get(1))["closed_at"] is None
     await taskfile.sync_once(env.bot)
     assert "- [ ] Отчёт 🆔 1" in env.work.read_text()
@@ -1119,10 +1135,10 @@ async def test_web_shows_the_bot_down_and_works_when_it_returns(site):
     env = site
     port = env.api.port
     await env.api.close()
-    assert (await env.web.get("/work")).status == 502
+    assert (await env.web.get("/tasks")).status == 502
     env.api = TestServer(build_app(env.bot), port=port)
     await env.api.start_server()
-    assert (await env.web.get("/work")).status == 200
+    assert (await env.web.get("/tasks")).status == 200
 
 
 # --- the journal for the wiki (bridge/journal.py) -------------------------------------------
@@ -1156,4 +1172,114 @@ async def test_task_and_reminder_reach_the_wiki_journal_day_by_day(writing, monk
     assert "## Сделано\n- Отчёт Руслану" in tuesday and "Новые задачи" not in tuesday
     assert await vault.write_pending(env.bot) == 0             # the Telegram queue is untouched
     assert monday == (env.inbox / "Work/2026-11-02_дела.md").read_text()   # written once
+
+
+# --- one calendar for Telegram, the web and Google (bridge/calendar_sync.py) ---------------
+from bridge import calendar_sync  # noqa: E402
+
+
+async def test_reminders_from_telegram_web_and_google_meet_in_one_calendar(site, monkeypatch):
+    env = site
+    monkeypatch.setattr(db, "now", lambda: env.now.astimezone(dt.UTC).isoformat(timespec="seconds"))
+    env.answers["в пятницу созвон с Ивановым"] = {
+        "title": "Созвон с Ивановым", "date": "2026-11-06", "time": "11:00", "duration_min": None,
+        "assumption": None, "clarification": None}
+    env.answers["Созвон с Ивановым"] = {"area": "work"}
+    await env.write(60, settings.topic_reminders, "в пятницу созвон с Ивановым")
+    telegram_eid = gcal.event_id(GROUP, 60)
+    assert [e["title"] for e in await db.events_between("2026-11-06", "2026-11-06")] == ["Созвон с Ивановым"]
+
+    env.answers["Сдать отчёт"] = {"area": "personal"}            # common: the model picks the list
+    form = {"csrf": env.csrf, "back": "/calendar?m=2026-11&day=2026-11-06&f=personal", "kind": "reminder", "title": "Сдать отчёт",
+            "due": "06.11.2026", "time": "09:30", "duration_min": "60", "area": "work", "person": "Я"}
+    resp = await env.web.post("/add", data=form, allow_redirects=False)
+    assert resp.headers["Location"] == "/calendar?m=2026-11&day=2026-11-06&f=personal"
+    note = env.tg.sent()[-1]
+    assert note.message_thread_id == settings.topic_reminders and "(из веба)" in note.text
+    note_id = env.tg.next_id                                  # the bot's message in the topic
+    web_eid = gcal.event_id(GROUP, note_id)
+    assert env.calendar.events[web_eid]["start"]["dateTime"].startswith("2026-11-06T09:30")
+    row = await db.reminder_get(GROUP, note_id)
+    assert (row["status"], row["area"], row["event_id"]) == ("done", "personal", web_eid)
+
+    env.calendar.add_in_google("lunch1", "Обед с Аней", "2026-11-06T13:00:00+03:00",
+                               "2026-11-06T14:00:00+03:00", "2026-11-02T08:00:00Z")
+    assert await calendar_sync.sync_once() == 3
+    page = (await (await env.web.get("/calendar?m=2026-11&day=2026-11-06&f=all")).text()).split('class="glass dayp"')[1]
+    assert page.index("Сдать отчёт") < page.index("Созвон с Ивановым") < page.index("Обед с Аней")
+    work = (await (await env.web.get("/calendar?m=2026-11&day=2026-11-06&f=work")).text()).split('class="glass dayp"')[1]
+    assert "Созвон с Ивановым" in work and "Сдать отчёт" not in work and "Обед с Аней" not in work
+
+    env.now = MONDAY + dt.timedelta(days=1)                       # the journal for the wiki
+    await journal.write_due()
+    personal = (env.inbox / "Pers/2026-11-02_дела.md").read_text()
+    assert "Сдать отчёт" in personal and "Обед с Аней · Пт 6 ноября, 13:00 · из Google Calendar" in personal
+    assert "Созвон с Ивановым" in (env.inbox / "Work/2026-11-02_дела.md").read_text()
+
+    await env.write(61, settings.topic_reminders, "/del",
+                    reply_to_message=env.message(note_id, settings.topic_reminders, "x"))
+    assert web_eid not in env.calendar.events
+    assert "Сдать отчёт" not in await (await env.web.get("/calendar?m=2026-11&day=2026-11-06&f=all")).text()
+
+    resp = await env.web.post("/calendar/event/delete", data={
+        "csrf": env.csrf, "id": "lunch1", "back": "/calendar?m=2026-11&day=2026-11-06&f=all"}, allow_redirects=False)
+    assert resp.status == 303 and "lunch1" not in env.calendar.events
+    assert [e["id"] for e in await db.events_between("2026-11-06", "2026-11-06")] == [telegram_eid]
+
+
+async def test_google_refusal_takes_the_web_message_back(site):
+    env = site
+    env.calendar.refuse = gcal.CalendarError("calendar 403: forbidden", permanent=True)
+    form = {"csrf": env.csrf, "back": "/calendar?m=2026-11&day=2026-11-06&f=all", "kind": "reminder", "title": "Созвон",
+            "due": "06.11.2026", "time": "", "duration_min": "30", "area": "work"}
+    resp = await env.web.post("/add", data=form, allow_redirects=False)
+    assert resp.headers["Location"] == "/calendar?m=2026-11&day=2026-11-06&f=all&error=calendar"
+    note_id = env.tg.next_id
+    assert "(из веба)" in env.tg.sent()[-1].text
+    assert [c.message_id for c in env.tg.sent(DeleteMessage)] == [note_id]   # taken back
+    assert await db.events_between("2026-11-06", "2026-11-06") == []
+    assert await db.reminders_unfinished() == []
+
+
+
+
+async def test_today_page_one_click_done_and_move_go_through_the_real_bot(site):
+    env = site
+    env.answers["отчёт к пятнице"] = {"title": "Отчёт", "due": "2026-11-02", "person": None, "waiting": False}
+    env.answers["купить билеты"] = {"title": "Купить билеты", "due": None, "person": "Я", "waiting": False}
+    await env.write(5, WORK, "отчёт к пятнице")
+    await env.write(6, PERSONAL, "купить билеты")
+    page = await (await env.web.get("/")).text()
+    assert "Отчёт" in page and "Без срока: 1 →" in page          # due today: in «Сегодня»
+    assert "@Я" not in (await (await env.web.get("/tasks")).text())
+
+    tomorrow = (MONDAY.date() + dt.timedelta(days=1)).isoformat()
+    resp = await env.web.post("/task/1", data={"csrf": env.csrf, "form": "move", "due": tomorrow,
+                                               "back": "/"}, allow_redirects=False)
+    assert resp.headers["Location"] == "/"
+    assert (await db.task_get(1))["due"] == tomorrow
+    assert "Вт 3 ноября" in env.tg.sent(EditMessageText)[-1].text   # the card follows
+    await taskfile.sync_once(env.bot)
+    assert f"- [ ] Отчёт 📅 {tomorrow} 🆔 1" in env.work.read_text()
+    page = await (await env.web.get("/tasks")).text()
+    report = next(r for r in page.split('<li class="row')[1:] if 'href="/task/1"' in r)
+    assert "→ завтра" not in report                                 # already tomorrow
+
+    await press_web(env, 2, status="done", back="/")
+    assert (await db.task_get(2))["status"] == "done"
+    assert "Купить билеты" in await (await env.web.get("/tasks?f=archive")).text()
+    assert "Купить билеты" not in await (await env.web.get("/")).text()
+
+
+async def test_quick_add_from_the_calendar_day_lands_on_that_day(site):
+    env = site
+    back = "/calendar?m=2026-11&day=2026-11-06&f=all"
+    page = await (await env.web.get(back)).text()
+    assert 'name="due" class="due" value="06.11"' in page
+    await env.web.post("/add", data={"csrf": env.csrf, "back": back, "kind": "task", "title": "Слайды",
+                                     "due": "06.11", "person": "Я", "area": "personal"})
+    (task,) = await db.tasks_active("personal")
+    assert (task["title"], task["due"], task["person"]) == ("Слайды", "2026-11-06", "Я")
+    day = (await (await env.web.get(back)).text()).split('class="glass dayp"')[1]
+    assert "Слайды" in day
 

@@ -17,11 +17,16 @@ The web service (tracker step В) has its own key, WEB_API_TOKEN, which opens on
   GET  /tasks/{id}                 → {"today", "task"} | 404
   POST /tasks       {"area", "title", "due"?, "person"?, "status"?} → {"task"}
   POST /tasks/{id}  {"title"?, "due"?, "person"?, "status"?}       → {"task"} | 404
-A bad field gives 400 with its name.
+  GET  /calendar?first=YYYY-MM-DD&last=YYYY-MM-DD → {"today", "tasks", "events"}
+  POST /reminders   {"title", "date", "time"?, "duration_min"?, "area"?} → {"event"}
+  POST /calendar/events/{id}/delete → {"ok": true}
+`area=all` in GET /tasks gives both lists. A bad field gives 400 with its name, a calendar
+that Google refused gives 502.
 """
 from __future__ import annotations
 
 import asyncio
+import datetime
 import hmac
 from pathlib import Path
 from typing import Any
@@ -30,7 +35,7 @@ import structlog
 from aiogram import Bot
 from aiohttp import web
 
-from bridge import db, llm, tasks, tg, watch
+from bridge import calendar_sync, db, gcal, llm, tasks, tg, watch
 from config import settings
 
 log = structlog.get_logger(__name__)
@@ -41,7 +46,8 @@ _BG: set[asyncio.Task[None]] = set()
 
 
 def _is_tasks(path: str) -> bool:
-    return path == "/tasks" or path.startswith("/tasks/")
+    """The routes the web's key opens: tasks, the calendar and reminders."""
+    return any(path == p or path.startswith(p + "/") for p in ("/tasks", "/calendar", "/reminders"))
 
 
 @web.middleware
@@ -156,10 +162,12 @@ async def _form(request: web.Request) -> dict[str, Any]:
 
 async def tasks_list(request: web.Request) -> web.Response:
     area = request.query.get("area", "")
-    if area not in tasks.AREAS:
+    if area not in (*tasks.AREAS, "all"):
         raise web.HTTPBadRequest(text="area")
     closed = request.query.get("closed") == "1"
-    rows = await (db.tasks_closed(area) if closed else db.tasks_active(area))
+    rows = []
+    for one in tasks.AREAS if area == "all" else (area,):
+        rows += await (db.tasks_closed(one) if closed else db.tasks_active(one))
     return web.json_response({"today": llm.now_local().date().isoformat(),
                               "tasks": [_task_json(r) for r in rows]})
 
@@ -202,6 +210,52 @@ async def tasks_change(request: web.Request) -> web.Response:
     return web.json_response({"task": _task_json(row)})
 
 
+def _event_json(row: dict[str, Any]) -> dict[str, Any]:
+    link = tg.message_link(row["r_chat"], row["r_msg"]) if row.get("r_chat") else row.get("link")
+    return {"id": row["id"], "title": row["title"], "start": row["start"], "ends": row["ends"],
+            "all_day": bool(row["all_day"]), "area": row["area"] or "personal",
+            "kind": "reminder" if row.get("r_chat") else "google", "link": link}
+
+
+def _day(raw: str) -> str:
+    try:
+        return datetime.date.fromisoformat(raw).isoformat()
+    except ValueError:
+        raise web.HTTPBadRequest(text="date") from None
+
+
+async def calendar_get(request: web.Request) -> web.Response:
+    first, last = _day(request.query.get("first", "")), _day(request.query.get("last", ""))
+    if first > last:
+        raise web.HTTPBadRequest(text="date")
+    return web.json_response({
+        "today": llm.now_local().date().isoformat(),
+        "tasks": [_task_json(r) for r in await db.tasks_due_between(first, last)],
+        "events": [_event_json(r) for r in await db.events_between(first, last)],
+    })
+
+
+async def reminder_add(request: web.Request) -> web.Response:
+    body = await _form(request)
+    try:
+        event = await calendar_sync.add_reminder(request.app[_BOT], body)
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from None
+    except gcal.CalendarError as exc:
+        log.warning("reminder_web_failed", error=str(exc)[:200])
+        raise web.HTTPBadGateway(text="calendar") from None
+    return web.json_response({"event": event})
+
+
+async def event_delete(request: web.Request) -> web.Response:
+    try:
+        await calendar_sync.delete_event(request.app[_BOT], request.match_info["id"])
+    except gcal.CalendarError as exc:
+        log.warning("calendar_delete_failed", error=str(exc)[:200])
+        raise web.HTTPBadGateway(text="calendar") from None
+    return web.json_response({"ok": True})
+
+
 def build_app(bot: Bot) -> web.Application:
     app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app[_BOT] = bot
@@ -221,6 +275,9 @@ def build_app(bot: Bot) -> web.Application:
             web.post("/tasks", tasks_add),
             web.get("/tasks/{id}", tasks_one),
             web.post("/tasks/{id}", tasks_change),
+            web.get("/calendar", calendar_get),
+            web.post("/reminders", reminder_add),
+            web.post("/calendar/events/{id}/delete", event_delete),
         ]
     )
     return app

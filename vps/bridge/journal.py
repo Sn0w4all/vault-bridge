@@ -4,6 +4,7 @@ The wiki on the Mac reads Inbox, so this is how the tracker and the calendar rea
 journal holds what happened, not the lists: those live in TWH/Tasks and change all day.
 One note per finished day and list, written once the day is over; it is rebuilt from the
 database every time, so a crash before the day is marked written just writes it again.
+Events added in Google Calendar itself come from its copy (bridge/calendar_sync.py).
 The Mac compiles it like a Telegram record (`compiled: false`) and tags nothing in it.
 """
 from __future__ import annotations
@@ -29,6 +30,7 @@ MONTHS = ("января", "февраля", "марта", "апреля", "ма�
           "сентября", "октября", "ноября", "декабря")
 # The owner's own tasks: naming the owner in every line would only add noise.
 OWNER = {"я", "мне", "сам"}
+WEEKDAYS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
 
 def _tz() -> ZoneInfo:
@@ -105,6 +107,20 @@ async def _areas_of(reminders: list[dict[str, Any]]) -> None:
         r["area"] = area
 
 
+async def _areas_of_events(added: list[dict[str, Any]]) -> None:
+    for e in added:
+        if not e.get("area"):
+            e["area"] = await llm.reminder_area(e["title"])
+            await db.event_set_area(e["id"], e["area"])
+
+
+def _event_when(e: dict[str, Any]) -> str:
+    """Local start of a Google event: «Пт 6 ноября» or «Пт 6 ноября, 11:00»."""
+    start = dt.datetime.fromisoformat(e["start"])
+    head = f"{WEEKDAYS[start.weekday()]} {start.day} {MONTHS[start.month - 1]}"
+    return head if e["all_day"] else f"{head}, {start:%H:%M}"
+
+
 async def build_day(day: dt.date) -> dict[str, str]:
     """{area: note text} for the lists that had anything that day."""
     start, end = day_bounds(day)
@@ -113,6 +129,8 @@ async def build_day(day: dt.date) -> dict[str, str]:
         events.setdefault(e["task_id"], []).append(e)
     reminders = await db.reminders_created_between(start, end)
     await _areas_of(reminders)
+    added = await db.events_added_between(start, end)  # made in Google itself, not by the bot
+    await _areas_of_events(added)
     touched = await db.tasks_touched_between(start, end)
 
     notes = {}
@@ -135,7 +153,8 @@ async def build_day(day: dt.date) -> dict[str, str]:
             f"- {r['title'] or r['text']} · {r['summary'] or 'дата в календаре'}"
             f" · [сообщение]({tg.message_link(r['chat_id'], r['msg_id'])})"
             for r in reminders if r["area"] == area
-        ]
+        ] + [f"- {e['title']} · {_event_when(e)} · из Google Calendar"
+             for e in added if e["area"] == area]
         sections = [("Новые задачи", new), ("Сделано", done), ("Снято", dropped),
                     ("Изменения", changed), ("Напоминания в календаре", calendar)]
         body = [f"## {name}\n" + "\n".join(lines) for name, lines in sections if lines]

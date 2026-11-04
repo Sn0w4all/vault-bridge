@@ -205,3 +205,22 @@ async def test_loop_stays_off_without_the_switch(env, monkeypatch):
     monkeypatch.setattr(journal, "write_due", write)
     await journal.journal_loop()
     write.assert_not_awaited()
+
+
+async def test_rebuilt_day_drops_the_note_of_a_list_left_empty(env):
+    env.set(MON)
+    await reminder(10, "Проверить бота")
+    env.set(TUE)
+    assert await journal.write_day(MON) == 1
+    work = env.inbox / "Work/2026-11-02_дела.md"
+    assert "Проверить бота" in work.read_text()
+
+    await db.reminder_update(CHAT, 10, area=None)            # the rule changed: ask again
+    env.area.return_value = "personal"
+    assert await journal.write_day(MON) == 1
+    assert not work.exists() and "Проверить бота" in (env.inbox / "Pers/2026-11-02_дела.md").read_text()
+
+
+def test_own_projects_are_personal_by_the_rule():
+    assert "Свои проекты владельца — personal" in llm.AREA_SYSTEM
+

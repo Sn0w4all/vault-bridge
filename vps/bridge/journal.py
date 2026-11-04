@@ -158,11 +158,18 @@ def note_path(area: str, day: dt.date) -> Path:
 
 
 async def write_day(day: dt.date) -> int:
+    """Write the day's notes; a list left with nothing (say, a reminder moved to the other
+    list on a rebuild) loses its old note, or the wiki would keep a wrong line."""
     notes = await build_day(day)
-    for area, text in notes.items():
+    for area in AREAS:
         path = note_path(area, day)
+        if area not in notes:
+            if path.exists():
+                await asyncio.to_thread(path.unlink)
+                log.info("journal_removed", note=path.name, area=area)
+            continue
         await asyncio.to_thread(
-            vault.write_atomic, path, lambda tmp, t=text: tmp.write_text(t, encoding="utf-8"))
+            vault.write_atomic, path, lambda tmp, t=notes[area]: tmp.write_text(t, encoding="utf-8"))
         log.info("journal_written", note=path.name, area=area)
     return len(notes)
 

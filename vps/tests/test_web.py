@@ -8,6 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from aiohttp import web
@@ -184,7 +185,9 @@ async def log_in(client: TestClient) -> str:
     return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
 
 
-TODAY = dt.date.today()
+# The web counts days by its own zone (WebSettings.tz), not by the machine clock: GitHub runs
+# on UTC, and from 21:00 to 24:00 UTC the two dates differ.
+TODAY = dt.datetime.now(ZoneInfo(WebSettings.model_fields["tz"].default)).date()
 
 
 def iso(days: int) -> str:

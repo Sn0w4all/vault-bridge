@@ -319,7 +319,7 @@ async def test_today_shows_what_matters_now_with_list_colours(site):
     await log_in(site)
     page = await (await site.get("/")).text()
     heads = re.findall(r"<h3>([^<]+)<em>(\d+)</em>", page)
-    assert heads[:4] == [("Просрочено", "1"), ("Сегодня", "1"), ("Жду", "1"), ("Неделя", "2")]
+    assert heads[:4] == [("Просрочено", "1"), ("Сегодня", "1"), ("Неделя", "2"), ("Без срока", "1")]
     assert "Через месяц" not in page and "Без срока: 2 →" in page
     assert "<script>x" not in page and "&lt;script&gt;" in page and "@Ира &lt;i&gt;" in page
     assert "@Я" not in page                                   # the owner is not named
@@ -580,8 +580,8 @@ async def test_reminder_mode_shows_a_common_reminder_and_the_name_is_ours(site):
     page = await (await site.get("/")).text()
     assert '<span class="tok rem common"' in page and "● общее" in page
     assert '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b></a>' in page
-    assert "<title>Сегодня · T//W//H</title>" in page and 'title="TWH · версия 2.0"' in page
-    assert "v2.0" in views.login()                          # the login page names the version
+    assert "<title>Сегодня · T//W//H</title>" in page and 'title="TWH · версия 2.0.1"' in page
+    assert "v2.0.1" in views.login()                          # the login page names the version
     css = await (await site.get("/style.css")).text()
     assert ".add:has(input[value=reminder]:checked) .area" in css   # no list choice for a reminder
 
@@ -639,4 +639,39 @@ console.log(JSON.stringify({{
     assert got["showSame"] == f"05.{later:02d}" and got["showOther"] == "05.11.2031"
     # 1–7 Nov 2026 are Sun…Sat: the coming Monday is the 2nd, then the 9th all week
     assert got["monday"] == [2, 9, 9, 9, 9, 9, 9]
+
+
+def _group_of(page: str, title: str) -> str:
+    """The HTML of one time group, up to the next one."""
+    return page.split(f"<h3>{title}<em>")[1].split("<h3>")[0]
+
+
+async def test_waiting_sits_inside_its_time_group_after_what_to_do(site):
+    site.api.today = TODAY.isoformat()
+    site.api.tasks = {
+        1: task(id=1, title="Сделать сегодня", due=iso(0)),
+        2: task(id=2, title="Жду ответа сегодня", status="waiting", due=iso(0), person="Олег"),
+        3: task(id=3, title="Жду к пятнице", status="waiting", due=iso(3)),
+        4: task(id=4, title="Жду просроченное", status="waiting", due=iso(-1)),
+        5: task(id=5, title="Жду когда-нибудь", status="waiting"),
+        6: task(id=6, title="Дело без срока"),
+    }
+    await log_in(site)
+    page = await (await site.get("/")).text()
+    today = _group_of(page, "Сегодня")
+    assert today.index("Сделать сегодня") < today.index('<h4 class="sub">') < today.index("Жду ответа сегодня")
+    assert "<em>2</em>" in page.split("<h3>Сегодня")[1][:12]          # both count in the group
+    assert "Жду просроченное" in _group_of(page, "Просрочено")
+    assert "Жду к пятнице" in _group_of(page, "Неделя")
+    assert "Жду когда-нибудь" in _group_of(page, "Без срока")
+    assert "Дело без срока" not in page and "Без срока: 1 →" in page    # open ones stay on «Задачи»
+    assert "<h3>Жду" not in page                                       # no separate «Жду» any more
+
+    tasks = await (await site.get("/tasks")).text()
+    heads = [h for h, _ in re.findall(r"<h3>([^<]+)<em>(\d+)</em>", tasks)]
+    assert heads == ["Просрочено", "Сегодня", "Впереди", "Без срока"]
+    assert "Жду ответа сегодня" in _group_of(tasks, "Сегодня") and "Жду к пятнице" in _group_of(tasks, "Впереди")
+    nodue = _group_of(tasks, "Без срока")
+    assert nodue.index("Дело без срока") < nodue.index('<h4 class="sub">') < nodue.index("Жду когда-нибудь")
+    assert '<ul class="waiting">' in nodue
 

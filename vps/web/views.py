@@ -24,7 +24,7 @@ MONTHS_NOM = ("Январь", "Февраль", "Март", "Апрель", "М�
               "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
 TITLE_LIMIT = 100
 PERSON_LIMIT = 40
-VERSION = "2.0"
+VERSION = "2.0.1"
 # T // W // H, each letter in its own colour of the palette.
 LOGO = '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b>'
 REMINDER_LIMIT = 80
@@ -52,6 +52,7 @@ ICONS = {
     "more": '<circle cx="5.5" cy="12" r="1.4" class="ac"/><circle cx="12" cy="12" r="1.4" class="ac"/><circle cx="18.5" cy="12" r="1.4" class="ac"/>',
     "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    "glass": '<path d="M6.5 3h11M6.5 21h11M7.5 3c0 4.5 4.5 5.5 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 5.5-4.5 9s4.5 4.5 4.5 9"/><path d="M9.5 19c.8-1.6 1.6-2.4 2.5-2.4s1.7.8 2.5 2.4z" class="ac"/>',
     "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     "exit": '<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 16l4-4-4-4M14 12H4"/>',
     "left": '<path d="M15 5l-7 7 7 7"/>',
@@ -273,22 +274,29 @@ def row(task: dict[str, Any], today: dt.date, back: str, csrf: str, show_area: b
 
 def _group(name: str, items: list[dict[str, Any]], today: dt.date, back: str, csrf: str,
            cls: str = "", show_area: bool = True) -> str:
+    """A time group: what to do first, then «жду» — what waits for an answer by the same time."""
     if not items:
         return ""
-    rows = "".join(row(t, today, back, csrf, show_area) for t in items)
-    return f'<section class="grp {cls}"><h3>{name}<em>{len(items)}</em></h3><ul>{rows}</ul></section>'
+    todo = [t for t in items if t["status"] != "waiting"]
+    waiting = [t for t in items if t["status"] == "waiting"]
+    html = f'<section class="grp {cls}"><h3>{name}<em>{len(items)}</em></h3>'
+    if todo:
+        html += f'<ul>{"".join(row(t, today, back, csrf, show_area) for t in todo)}</ul>'
+    if waiting:
+        html += (f'<h4 class="sub">{icon("glass", "ic sm")}жду<em>{len(waiting)}</em></h4>'
+                 f'<ul class="waiting">{"".join(row(t, today, back, csrf, show_area) for t in waiting)}</ul>')
+    return html + "</section>"
 
 
 def sections(tasks: list[dict[str, Any]], today: dt.date) -> list[tuple[str, str, list[dict[str, Any]]]]:
-    """Same order as the Telegram digest, with every task shown."""
+    """Groups by time; inside each, the tasks waiting for an answer by then form «жду»."""
     iso = today.isoformat()
-    opened = [t for t in tasks if t["status"] == "open"]
+    active = [t for t in tasks if t["status"] in ("open", "waiting")]
     return [
-        ("late", "Просрочено", [t for t in opened if t["due"] and t["due"] < iso]),
-        ("today", "Сегодня", [t for t in opened if t["due"] == iso]),
-        ("wait", "Жду", [t for t in tasks if t["status"] == "waiting"]),
-        ("nodue", "Без срока", [t for t in opened if not t["due"]]),
-        ("ahead", "Впереди", [t for t in opened if t["due"] and t["due"] > iso]),
+        ("late", "Просрочено", [t for t in active if t["due"] and t["due"] < iso]),
+        ("today", "Сегодня", [t for t in active if t["due"] == iso]),
+        ("ahead", "Впереди", [t for t in active if t["due"] and t["due"] > iso]),
+        ("nodue", "Без срока", [t for t in active if not t["due"]]),
     ]
 
 
@@ -325,14 +333,15 @@ def _week(data: dict[str, Any], today: dt.date) -> str:
 def today_page(tasks: dict[str, Any], week: dict[str, Any], csrf: str, error: str | None = None) -> str:
     today = dt.date.fromisoformat(tasks["today"])
     iso, soon = today.isoformat(), (today + dt.timedelta(days=AHEAD_DAYS)).isoformat()
-    opened = [t for t in tasks["tasks"] if t["status"] == "open"]
+    active = [t for t in tasks["tasks"] if t["status"] in ("open", "waiting")]
     groups = [
-        _group("Просрочено", [t for t in opened if t["due"] and t["due"] < iso], today, "/", csrf, "late"),
-        _group("Сегодня", [t for t in opened if t["due"] == iso], today, "/", csrf, "today"),
-        _group("Жду", [t for t in tasks["tasks"] if t["status"] == "waiting"], today, "/", csrf),
-        _group("Неделя", [t for t in opened if t["due"] and iso < t["due"] <= soon], today, "/", csrf),
+        _group("Просрочено", [t for t in active if t["due"] and t["due"] < iso], today, "/", csrf, "late"),
+        _group("Сегодня", [t for t in active if t["due"] == iso], today, "/", csrf, "today"),
+        _group("Неделя", [t for t in active if t["due"] and iso < t["due"] <= soon], today, "/", csrf),
+        # Waiting with no date has no other place in time: it closes the page.
+        _group("Без срока", [t for t in active if not t["due"] and t["status"] == "waiting"], today, "/", csrf),
     ]
-    nodue = len([t for t in opened if not t["due"]])
+    nodue = len([t for t in active if not t["due"] and t["status"] == "open"])
     listing = "".join(groups) or '<p class="empty">На сегодня ничего. Можно передохнуть.</p>'
     if nodue:
         listing += f'<p class="more-link"><a href="/tasks">Без срока: {nodue} →</a></p>'

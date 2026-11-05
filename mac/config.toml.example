@@ -12,7 +12,7 @@ api_token = "change-me-long-random"
 # api_url = "http://127.0.0.1:8088"
 
 # Daily run: the first hourly launchd tick after this hour does the sync.
-run_after_hour = 7
+run_after_hour = 5
 
 # Wiki compilation via Claude Code (subscription, no API key).
 claude_bin = "/opt/homebrew/bin/claude"

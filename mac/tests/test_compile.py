@@ -126,6 +126,21 @@ def test_is_due(state):
     assert sync.is_due(state, 7, morning + dt.timedelta(days=1))
 
 
+
+def test_sync_starts_after_five_and_the_example_says_the_same(state):
+    # 05:00: the bot writes yesterday's journal and the guard copies the VPS soon after midnight,
+    # so the wiki is built from a full day well before the working day starts.
+    import tomllib
+    from pathlib import Path
+
+    from vault_bridge.config import Config
+
+    example = tomllib.loads((Path(__file__).parents[1] / "config.toml.example").read_text())
+    hour = Config.__dataclass_fields__["run_after_hour"].default
+    assert hour == example["run_after_hour"] == 5
+    assert not sync.is_due(state, hour, dt.datetime(2026, 11, 5, 4, 59))
+    assert sync.is_due(state, hour, dt.datetime(2026, 11, 5, 5, 0))
+
 def vault_tree(cfg):
     for d in ("TWH/Inbox/Work/_files", "TWH/Inbox/Pers", "TWH/Wiki/Work", "TWH/Wiki/Pers", "TWH/Work", "TWH/Pers", "1. Pers"):
         (cfg.vault / d).mkdir(parents=True)

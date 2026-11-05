@@ -23,7 +23,7 @@ class Config:
     ssh_host: str = ""
     remote_port: int = 8088
     api_url: str | None = None
-    run_after_hour: int = 7
+    run_after_hour: int = 5
     claude_bin: str = "claude"
     claude_model: str | None = None
     claude_oauth_token: str | None = None

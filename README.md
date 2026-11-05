@@ -103,7 +103,7 @@ uv run python sync.py --once            # первая сборка вики и 
 sed "s|__DIR__|$PWD|g" launchd/com.vault-bridge.sync.plist > ~/Library/LaunchAgents/com.vault-bridge.sync.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vault-bridge.sync.plist
 ```
-launchd запускает синк каждый час и при входе в систему, а `--if-due` пропускает запуск, если сегодня уже был успешный прогон после `run_after_hour` (07:00). Получается «раз в сутки, как только Mac проснулся», и пропущенные дни догоняются сами.
+launchd запускает синк каждый час и при входе в систему, а `--if-due` пропускает запуск, если сегодня уже был успешный прогон после `run_after_hour` (05:00). Получается «раз в сутки, как только Mac проснулся», и пропущенные дни догоняются сами.
 
 Если волт лежит в `~/Documents`, `~/Desktop` или iCloud Drive, macOS может заблокировать фоновый доступ. Тогда выдай `uv` право «Полный доступ к диску» (Системные настройки → Конфиденциальность).
 

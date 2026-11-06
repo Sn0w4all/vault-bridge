@@ -7,6 +7,8 @@ services:
       DB_PATH: /app/data/bridge.db
       FILES_DIR: /app/data/files
       STT_URL: http://stt:8099
+      # Written by vault-sync each time `ob` is fully synced; bridge/watch.py reads its age.
+      VAULT_SYNC_STATE: /sync-state/ok
     # Host loopback only: the Mac reaches it through `ssh -L`, nothing is exposed.
     ports:
       - "127.0.0.1:8088:8088"
@@ -14,6 +16,7 @@ services:
       - bridge-data:/app/data
       - ./secrets/google-sa.json:/run/secrets/google-sa.json:ro
       - vault-data:/vault
+      - vault-sync-state:/sync-state:ro
     logging:
       driver: json-file
       options:
@@ -52,6 +55,7 @@ services:
     volumes:
       - vault-sync-home:/home/node
       - vault-data:/vault
+      - vault-sync-state:/state
     mem_limit: 256m
     memswap_limit: 512m
     cpus: 0.5
@@ -102,3 +106,4 @@ volumes:
   bridge-data:
   vault-data:
   vault-sync-home:
+  vault-sync-state:

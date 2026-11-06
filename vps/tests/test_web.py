@@ -583,8 +583,8 @@ async def test_reminder_mode_shows_a_common_reminder_and_the_name_is_ours(site):
     page = await (await site.get("/")).text()
     assert '<span class="tok rem common"' in page and "● общее" in page
     assert '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b></a>' in page
-    assert "<title>Сегодня · T//W//H</title>" in page and 'title="TWH · версия 2.0.1"' in page
-    assert "v2.0.1" in views.login()                          # the login page names the version
+    assert "<title>Сегодня · T//W//H</title>" in page and f'title="TWH · версия {views.VERSION}"' in page
+    assert f"v{views.VERSION}" in views.login()                          # the login page names the version
     css = await (await site.get("/style.css")).text()
     assert ".add:has(input[value=reminder]:checked) .area" in css   # no list choice for a reminder
 

@@ -1,6 +1,6 @@
 # Vault Bridge — Telegram ↔ Obsidian
 
-Версия 2.0.1 от 05.11.2026, что нового — в [CHANGELOG.md](CHANGELOG.md).
+Версия 2.0.2 от 06.11.2026, что нового — в [CHANGELOG.md](CHANGELOG.md).
 
 Приватная TG-группа с 5 темами, синхронизированная с волтом Obsidian и Google Calendar. Подробная документация: [docs/](docs/README.md).
 

@@ -27,4 +27,6 @@ if docker inspect vault-bridge-vault-sync-1 >/dev/null 2>&1; then
   echo "vault_sync_restarts=$(docker inspect -f '{{.RestartCount}}' vault-bridge-vault-sync-1)"
   # A client that lost its login keeps running, so the container state does not show it.
   echo "vault_sync_errors=$(docker logs --since 1h vault-bridge-vault-sync-1 2>&1 | grep -ciE 'error|fail')"
+  # Minutes since `ob` last printed «Fully synced» (vault-sync/run.mjs); the bot alerts after 20.
+  echo "vault_sync_ok_min=$(docker exec vault-bridge-vault-sync-1 sh -c 'echo $(( ($(date +%s) - $(date -r /state/ok +%s)) / 60 ))' 2>/dev/null || echo none)"
 fi

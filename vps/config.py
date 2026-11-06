@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     task_journal: bool = False
     # `ob` runs as the image's `node` user; -1 leaves ownership alone.
     vault_uid: int = 1000
+    # File that vault-sync rewrites each time `ob` is fully synced (vault-sync/run.mjs).
+    # Set = the watch reports a client that has not synced for a while. Empty = not checked.
+    vault_sync_state: str = ""
 
     # --- watch ---
     watch_interval_sec: int = 600

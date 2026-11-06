@@ -1,4 +1,5 @@
 import asyncio
+import os
 import datetime as dt
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -221,3 +222,51 @@ async def test_calendar_copy_that_stopped_reading_is_found(env, monkeypatch):
     monkeypatch.setattr(settings, "google_calendar_id", "")       # calendar off: nothing to read
     assert await watch.problems(MONDAY) == []
 
+
+
+# --- Obsidian Sync on the server: vault-sync/run.mjs rewrites a file on each «Fully synced» ----
+def synced(path, minutes_ago):
+    path.write_text("2026-11-06T08:00:00Z\n")
+    at = dt.datetime.now(dt.timezone.utc).timestamp() - minutes_ago * 60
+    os.utime(path, (at, at))
+
+
+async def test_obsidian_sync_silent_too_long_is_found(env, monkeypatch, tmp_path):
+    mark = tmp_path / "ok"
+    monkeypatch.setattr(settings, "vault_sync_state", str(mark))
+    await all_done()
+    assert await watch.problems(MONDAY) == ["Obsidian Sync на сервере ещё ни разу не синхронизировался"]
+    synced(mark, 1)
+    assert await watch.problems(MONDAY) == []
+    synced(mark, watch.MAX_SYNC_SILENCE_MIN)               # the limit itself still passes
+    assert await watch.problems(MONDAY) == []
+    synced(mark, 45)
+    assert await watch.problems(MONDAY) == ["Obsidian Sync на сервере не синхронизирует уже 45 мин"]
+    monkeypatch.setattr(settings, "vault_sync_state", "")  # not configured: not checked
+    assert await watch.problems(MONDAY) == []
+    monkeypatch.setattr(settings, "vault_sync_state", str(mark))
+    monkeypatch.setattr(settings, "vault_dir", "")         # no vault on this server: nothing to sync
+    assert await watch.problems(MONDAY) == []
+
+
+async def test_obsidian_sync_outage_is_reported_once_and_its_end_too(env, monkeypatch, tmp_path):
+    # Short drops heal by themselves (seen 06.11: 7 minutes); only a long outage is reported.
+    mark = tmp_path / "ok"
+    monkeypatch.setattr(settings, "vault_sync_state", str(mark))
+    await all_done()
+    synced(mark, 8)
+    await watch.check_once(env.bot)
+    await watch.check_once(env.bot)
+    assert texts(env) == []
+
+    synced(mark, 30)
+    await watch.check_once(env.bot)
+    assert texts(env) == []                                # one bad check may pass by itself
+    synced(mark, 40)
+    await watch.check_once(env.bot)
+    await watch.check_once(env.bot)
+    assert texts(env) == ["⚠️ Сервер: Obsidian Sync на сервере не синхронизирует уже 40 мин"]
+
+    synced(mark, 0)                                        # `ob` reconnected
+    await watch.check_once(env.bot)
+    assert texts(env)[1:] == ["✅ Сервер снова в порядке"]

@@ -24,7 +24,7 @@ MONTHS_NOM = ("Январь", "Февраль", "Март", "Апрель", "М�
               "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
 TITLE_LIMIT = 100
 PERSON_LIMIT = 40
-VERSION = "2.0.1"
+VERSION = "2.0.2"
 # T // W // H, each letter in its own colour of the palette.
 LOGO = '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b>'
 REMINDER_LIMIT = 80

@@ -9,12 +9,18 @@ docker image tag vault-bridge-bridge:latest vault-bridge-bridge:prev 2>/dev/null
 
 # The web starts once ops/web-setup.sh has put its password into .env.
 profiles=()
-grep -q '^WEB_PASSWORD_HASH=.' .env && profiles=(--profile web)
+web=0
+if grep -q '^WEB_PASSWORD_HASH=.' .env; then profiles+=(--profile web); web=1; fi
+# vault-sync starts only when asked to (docs/migration-plan.md). Once it runs, a deploy
+# rebuilds it too, or a change to vault-sync/ would never reach the server.
+if docker ps -a --format '{{.Names}}' | grep -qx vault-bridge-vault-sync-1; then
+  profiles+=(--profile vault-sync)
+fi
 
 echo "$(ts) building + starting…"
 docker compose -p vault-bridge ${profiles[@]+"${profiles[@]}"} up -d --build
 # The web runs the image just built, but compose recreates only what it built itself.
-if [ ${#profiles[@]} -gt 0 ]; then
+if [ "$web" = 1 ]; then
   docker compose -p vault-bridge ${profiles[@]+"${profiles[@]}"} up -d --no-deps --force-recreate web
 fi
 

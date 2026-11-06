@@ -1,6 +1,6 @@
 # Vault Bridge: архитектура
 
-Состояние на 05.11.2026, версия 2.0.1 ([история версий](../CHANGELOG.md)). Схемы C4 и сценарии: [architecture-c4.html](architecture-c4.html). Подробная схема: [architecture.html](architecture.html). Целевая схема и план переноса: [architecture-proposed.html](architecture-proposed.html), [migration-plan.md](migration-plan.md).
+Состояние на 06.11.2026, версия 2.0.2 ([история версий](../CHANGELOG.md)). Схемы C4 и сценарии: [architecture-c4.html](architecture-c4.html). Подробная схема: [architecture.html](architecture.html). Целевая схема и план переноса: [architecture-proposed.html](architecture-proposed.html), [migration-plan.md](migration-plan.md).
 
 ## Назначение
 
@@ -21,12 +21,12 @@
 | Копия календаря | VPS, внутри бота, раз в 10 минут | читает события Google Calendar в `gcal_events` для веба и журнала, ставит напоминания из веба | `vps/bridge/calendar_sync.py`, `gcal.py` |
 | Журнал дел | VPS, внутри бота, раз в сутки после полуночи | что за день случилось с задачами и какие напоминания поставлены в календарь: заметка `ГГГГ-ММ-ДД_дела.md` в `TWH/Inbox/Work` и `Pers`, из неё учится вики. Выключатель `TASK_JOURNAL` | `vps/bridge/journal.py` |
 | Запись в волт | VPS, внутри бота | прямая запись заметок в `TWH/Inbox`, включается `VAULT_DIR` | `vps/bridge/vault.py` |
-| Клиент `ob` | VPS, контейнер `vault-sync` | Obsidian Headless, двусторонний обмен папки `TWH` с Obsidian Sync | `vps/vault-sync/` |
+| Клиент `ob` | VPS, контейнер `vault-sync` | Obsidian Headless, двусторонний обмен папки `TWH` с Obsidian Sync. Обёртка `run.mjs` на каждое «Fully synced» переписывает отметку `/state/ok` для проверок сервера | `vps/vault-sync/` |
 | Синк | Mac, launchd раз в час, работа раз в сутки | COMPILE, TAGS, отчёт в тему «Тех». Запись в волт и отправку заметок делает только бот |  `mac/sync.py`, `mac/vault_bridge/` |
 | Сборка вики | Mac | `claude -p` встраивает записи в страницы вики, доступ только к своему разделу. Раздел `## От владельца` на странице пишете вы: агенту он запрещён, а код после каждого запуска возвращает его слово в слово | `mac/vault_bridge/compile.py`, `mac/prompts/` |
 | Теги | Mac, сразу после сборки вики | единый словарь и теги в Inbox, заметках и вики, пересмотр раз в месяц | `mac/vault_bridge/tags.py`, `mac/prompts/tag_*.md` |
 | Очистка | VPS, внутри бота | удаляет доставленные вложения старше 7 дней | `vps/bridge/cleanup.py` |
-| Проверки сервера | VPS, внутри бота, раз в 10 минут | запись в волт, отправка заметок, дайджест, журнал дел, чтение календаря; сигнал внешнему монитору, если задан `HEARTBEAT_URL` (сейчас не задан) | `vps/bridge/watch.py` |
+| Проверки сервера | VPS, внутри бота, раз в 10 минут | запись в волт, синхронизация `ob` с Obsidian Sync (отметка не старше 20 минут), отправка заметок, дайджест, журнал дел, чтение календаря; сигнал внешнему монитору, если задан `HEARTBEAT_URL` (сейчас не задан) | `vps/bridge/watch.py` |
 | Контроль | Mac, launchd раз в час | проверка контейнеров (и веба, если он запущен), диска и `ob`, дата последнего синка, перезапуск Obsidian с прокси, бэкап сервера и снимок `TWH` раз в сутки | `mac/vps_guard.py`, `vps/ops/status.sh`, `backup.sh` |
 | Obsidian | Mac и iPhone | редактор и Obsidian Sync | `mac/launchd/com.vault-bridge.obsidian.plist` |
 
@@ -93,6 +93,7 @@
 | VPS, том `bridge-data`, `files/` | вложения, удаляются через 7 дней после доставки | бот |
 | VPS, том `vault-data` | копия `TWH`, `CLAUDE.md` и `AGENTS.md` | `ob`, в `TWH/Inbox` также бот |
 | VPS, том `vault-sync-home` | вход в Obsidian и состояние `ob` | `ob` |
+| VPS, том `vault-sync-state` | время последнего «Fully synced» (`/state/ok`). Бот читает его только на чтение, домашний том `ob` с токеном ему не виден | `run.mjs` пишет, бот читает |
 | VPS, `.env`, `secrets/google-sa.json` | токены и ключи | вручную |
 | Mac, `~/.vault-bridge/state.db` | что уже вошло в вики, кэш тегов | синк |
 | Mac, `~/.vault-bridge/backups/` | снимки Wiki, 14 штук | синк |
@@ -202,6 +203,7 @@ ssh root@<VPS> 'cd /opt/vault-bridge && bash ops/deploy.sh'
 
 - Падение всего сервера при выключенном Mac никто не заметит. Внешний монитор владелец решил не подключать 03.11.2026, код для `HEARTBEAT_URL` остаётся выключенным.
 - Сбой цикла файлов задач виден только в логе (`taskfile_failed`), `watch` его не проверяет.
+- Отметка `vault-sync` показывает только, что `ob` подключён и всё отправил. Отказ Obsidian Sync принять отдельный файл она не покажет: такой файл виден лишь в логе `ob`.
 - Снимки `TWH` снимаются на Mac, поэтому при его выключении их нет.
 - Голосовая запись в темах задач и напоминаний теряется, если бот упал во время расшифровки.
 - Месячный пересмотр тегов проверен только на поддельных ответах модели, восстановление на новом сервере не репетировалось.

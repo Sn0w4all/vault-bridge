@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+from pathlib import Path
 from typing import Any
 
 import aiohttp
@@ -22,6 +23,9 @@ from config import settings
 log = structlog.get_logger(__name__)
 
 MAX_VAULT_LAG_MIN = 15
+# `ob` marks «Fully synced» every 30 seconds while connected. Short drops happen and heal by
+# themselves; 20 minutes plus two checks in a row means a report 30-40 minutes into an outage.
+MAX_SYNC_SILENCE_MIN = 20
 FAILS_BEFORE_ALERT = 2
 
 
@@ -33,6 +37,15 @@ async def vault_lag_min() -> int:
     return int(age.total_seconds() // 60)
 
 
+def sync_silence_min() -> int | None:
+    """Minutes since `ob` was last fully synced; None when it never was."""
+    try:
+        mtime = Path(settings.vault_sync_state).stat().st_mtime
+    except FileNotFoundError:
+        return None
+    return max(0, int((dt.datetime.now(dt.timezone.utc).timestamp() - mtime) // 60))
+
+
 async def problems(now: dt.datetime) -> list[str]:
     found = []
     today = now.date().isoformat()
@@ -40,6 +53,13 @@ async def problems(now: dt.datetime) -> list[str]:
         lag = await vault_lag_min()
         if lag > MAX_VAULT_LAG_MIN:
             found.append(f"заметки не пишутся в волт уже {lag} мин")
+    # The container keeps running when `ob` loses its connection or its login.
+    if settings.vault_dir and settings.vault_sync_state:
+        silent = sync_silence_min()
+        if silent is None:
+            found.append("Obsidian Sync на сервере ещё ни разу не синхронизировался")
+        elif silent > MAX_SYNC_SILENCE_MIN:
+            found.append(f"Obsidian Sync на сервере не синхронизирует уже {silent} мин")
     # An hour of grace: both jobs run within minutes of their hour.
     if settings.publish_notes and now.hour > settings.publish_hour:
         if await db.kv_get("publish_day") != today:

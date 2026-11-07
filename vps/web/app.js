@@ -1,5 +1,6 @@
 // Small comforts on top of pages that work without it: a date picker for «дд.мм» fields,
-// actions without a full reload, closing «⋯» menus, «/» to start typing a new task.
+// past events greyed out, actions without a full reload, closing «⋯» menus, «/» to start
+// typing a new task.
 // Served from our own origin only (CSP script-src 'self'); builds DOM with textContent.
 "use strict";
 
@@ -37,6 +38,26 @@
   // The next Monday after today: «пн» in the picker means the coming week.
   const nextMonday = (t) => addDays(t, ((8 - t.getDay()) % 7) || 7);
   window.vbDates = { read, show, guessYear, nextMonday };  // for the tests in test_web.py
+
+  // --- past events, by this device's clock ---------------------------------------------------
+  // The server writes when each event ends (data-end); whether that has passed is the device's
+  // call, so a phone in another zone or a page left open since the morning is still right.
+  // A whole-day event ends with the next date, i.e. at local midnight.
+  function endOf(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : Date.parse(value);
+  }
+  const isPast = (value, now) => endOf(value) <= now;  // NaN (unreadable) is never past
+  function markPast(now = Date.now()) {
+    document.querySelectorAll("[data-end]").forEach((e) => {
+      e.classList.toggle("past", isPast(e.getAttribute("data-end"), now));
+    });
+  }
+  window.vbEvents = { endOf, isPast, markPast };
+  markPast();
+  setInterval(() => markPast(), 60 * 1000);
+  // Phones pause timers in the background: look again when the page is back on screen.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) markPast(); });
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -175,6 +196,7 @@
       const fresh = doc.querySelector("main");
       if (!fresh) throw new Error("no main");
       document.querySelector("main").replaceWith(fresh);
+      markPast();
       if (resp.url && resp.url !== location.href) history.replaceState(null, "", resp.url);
       if (wasAdd && !fresh.querySelector(".error")) {
         const title = fresh.querySelector(".add .title");

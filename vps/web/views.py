@@ -24,7 +24,7 @@ MONTHS_NOM = ("Январь", "Февраль", "Март", "Апрель", "М�
               "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
 TITLE_LIMIT = 100
 PERSON_LIMIT = 40
-VERSION = "2.0.3"
+VERSION = "2.0.4"
 # T // W // H, each letter in its own colour of the palette.
 LOGO = '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b>'
 REMINDER_LIMIT = 80
@@ -306,13 +306,19 @@ def _events_today(events: list[dict[str, Any]], today: dt.date) -> list[dict[str
     return [e for e in events if e["start"][:10] == today.isoformat()]
 
 
+def _ends(e: dict[str, Any]) -> str:
+    """When the event is over, for app.js: it greys out past events by the device's clock, not ours.
+    A whole-day event ends with the next date (as in Google): its midnight on the device."""
+    return f' data-end="{escape(e.get("ends") or e["start"])}"'
+
+
 def _event_line(e: dict[str, Any]) -> str:
     kind = "bell" if e["kind"] == "reminder" else "gem"
     when = "весь день" if e["all_day"] else e["start"][11:16]
     title = escape(e["title"])
     if e.get("link"):
         title = f'<a href="{escape(e["link"])}" rel="noreferrer">{title}</a>'
-    return f'<li class="{e["area"]}"><time>{when}</time>{icon(kind, "ic sm")}<span>{title}</span></li>'
+    return f'<li class="{e["area"]}"{_ends(e)}><time>{when}</time>{icon(kind, "ic sm")}<span>{title}</span></li>'
 
 
 def _week(data: dict[str, Any], today: dt.date) -> str:
@@ -435,7 +441,7 @@ def _event_row(e: dict[str, Any], back: str, csrf: str) -> str:
     delete = (f'<form method="post" action="/calendar/event/delete" class="js">{_csrf(csrf)}{_back(back)}'
               f'<input type="hidden" name="id" value="{escape(e["id"])}">'
               '<button class="danger">удалить из календаря</button></form>')
-    return (f'<li class="row ev {e["area"]}"><time>{when}</time>{icon("bell" if reminder else "gem", "ic sm kind")}'
+    return (f'<li class="row ev {e["area"]}"{_ends(e)}><time>{when}</time>{icon("bell" if reminder else "gem", "ic sm kind")}'
             f'<span class="t">{escape(e["title"])}</span>'
             f'<span class="m">{"напоминание" if reminder else "Google"}</span>'
             f'<span class="q"><details class="more"><summary aria-label="Ещё">{icon("more")}</summary>'
@@ -454,7 +460,8 @@ def calendar_page(f: str, month: dt.date, day: dt.date, data: dict[str, Any], cs
         cls = "cell" + (" other" if d.month != month.month else "") + (" cur" if d == today else "") \
             + (" sel" if d == day else "") + (" we" if d.weekday() >= 5 else "")
         labels = "".join(
-            f'<span class="lbl {i["area"]}{" done" if k == "task" and i["status"] == "done" else ""}">'
+            f'<span class="lbl {i["area"]}{" done" if k == "task" and i["status"] == "done" else ""}"'
+            f'{_ends(i) if k == "event" else ""}>'
             f'{escape((i["start"][11:16] + " " if k == "event" and not i["all_day"] else "") + i["title"])}</span>'
             for k, i in items[:CELL_ITEMS])
         more = f'<span class="lbl extra">+{len(items) - CELL_ITEMS}</span>' if len(items) > CELL_ITEMS else ""

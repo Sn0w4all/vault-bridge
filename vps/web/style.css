@@ -152,7 +152,7 @@ a.t:hover { color: var(--acc); text-decoration: none; }
 .menu a, .menu button { display: block; text-align: left; padding: 7px 10px; border-radius: 8px; color: var(--tx);
   font-size: 13px; width: 100%; }
 .menu a:hover, .menu button:hover { background: var(--hover); text-decoration: none; }
-.ev time { font-family: var(--mono); font-size: 12px; color: var(--mut); width: 40px; flex: none; }
+.ev time { font-family: var(--mono); font-size: 12px; color: var(--mut); width: 64px; flex: none; white-space: nowrap; }
 .ev .kind { color: var(--mut); }
 .ev.work .kind { color: var(--work); }
 .ev.personal .kind { color: var(--pers); }
@@ -174,6 +174,11 @@ i.personal { background: var(--pers); }
 .evs li.work .ic { color: var(--work); }
 .evs li.personal .ic { color: var(--pers); }
 .evs a { color: var(--tx); }
+/* Past events (app.js sets .past by the device's clock): grey text, the list colour stays faint. */
+.evs li.past, .evs li.past a, .row.ev.past .t, .cell .lbl.past { color: var(--mut); }
+.evs li.past time, .row.ev.past time { color: var(--dim); }
+.evs li.past .ic, .row.ev.past .kind, .row.ev.past::before { opacity: .45; }
+.cell .lbl.past { opacity: .7; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .chip { padding: 4px 12px; border-radius: 999px; color: var(--mut); font-size: 13px; border: 1px solid var(--line); }
 .chip:hover { color: var(--tx); text-decoration: none; }
@@ -244,7 +249,8 @@ i.personal { background: var(--pers); }
   .cell .dots { display: none; }
 }
 @media (max-width: 999px) {
-  .cols, .cols.cal { grid-template-columns: 1fr; }
+  /* minmax(0, …): a long row in the day panel must not widen the page past the screen */
+  .cols, .cols.cal { grid-template-columns: minmax(0, 1fr); }
   .lbl { display: none; }
   .cell { min-height: 52px; }
   .cell .dots { display: flex; margin-top: auto; }

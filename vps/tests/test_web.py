@@ -2,6 +2,7 @@
 test_e2e.py runs the same pages against the real one."""
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -570,6 +571,55 @@ async def test_month_and_day_on_one_page_filtered_by_list(site):
     assert "Ноябрь 2026" in await (await site.get("/calendar?m=9999-99&day=2026-11-05")).text()
 
 
+async def test_events_carry_their_end_so_the_device_can_grey_them_out(site):
+    """Past is the device's call (app.js): the server only says when each event ends."""
+    site.api.today = TODAY.isoformat()
+    site.api.tasks = {1: task(id=1, title="Задача дня", due=iso(0))}
+    site.api.events = [event(start=f"{iso(0)}T11:00+03:00", ends=f"{iso(0)}T11:30+03:00"),
+                       event(id="d", title="Весь день", start=iso(0), ends=iso(1), all_day=True),
+                       event(id="q", title='"><script>', start=f"{iso(0)}T12:00+03:00",
+                             ends='"><script>')]
+    await log_in(site)
+    today = await (await site.get("/")).text()
+    events = today.split("события сегодня")[1].split("</ul>")[0]
+    assert f'<li class="work" data-end="{iso(0)}T11:30+03:00">' in events
+    assert f'data-end="{iso(1)}">' in events
+    assert "<script>" not in today and 'data-end="&quot;&gt;&lt;script&gt;"' in today
+    assert "past" not in events                              # the server never decides it
+    cal = await (await site.get(f"/calendar?m={iso(0)[:7]}&day={iso(0)}")).text()
+    panel = cal.split('class="glass dayp"')[1]
+    assert f'<li class="row ev work" data-end="{iso(0)}T11:30+03:00">' in panel
+    assert panel.count("data-end=") == 3                     # events only, not the task
+    month = cal.split('class="glass month"')[1].split('class="glass dayp"')[0]
+    assert f'class="lbl work" data-end="{iso(0)}T11:30+03:00">' in month
+
+
+def test_past_events_follow_the_device_clock_and_zone():
+    """app.js: a timed event is past at its end; a whole-day one at the device's local midnight."""
+    script = """
+const e = window.vbEvents;
+const at = (s) => Date.parse(s);
+const els = ["2026-11-07T11:30+03:00", "2026-11-08", "garbage"].map((end) => ({
+  end, cls: null, getAttribute: () => end, classList: {toggle(name, on) { this.owner.cls = on; }},
+}));
+els.forEach((x) => { x.classList.owner = x; });
+document.querySelectorAll = (sel) => sel === "[data-end]" ? els : [];
+e.markPast(at("2026-11-07T19:00Z"));
+console.log(JSON.stringify({
+  timed: [e.isPast("2026-11-07T11:30+03:00", at("2026-11-07T08:29Z")),
+          e.isPast("2026-11-07T11:30+03:00", at("2026-11-07T08:30Z"))],
+  day: [e.isPast("2026-11-08", at("2026-11-07T18:59Z")), e.isPast("2026-11-08", at("2026-11-07T19:00Z"))],
+  never: [e.isPast("", at("2099-01-01T00:00Z")), e.isPast("завтра", at("2099-01-01T00:00Z"))],
+  marked: els.map((x) => x.cls),
+}));
+"""
+    got = json.loads(_node(script, tz="Asia/Almaty"))       # UTC+5: local midnight is 19:00 UTC
+    assert got["timed"] == [False, True]
+    assert got["day"] == [False, True]
+    assert got["never"] == [False, False]
+    assert got["marked"] == [True, True, False]
+
+
 async def test_event_delete_goes_to_the_bot_and_odd_input_goes_nowhere(site):
     site.api.events = [event(start="2026-11-05T11:00+03:00")]
     csrf = await log_in(site)
@@ -623,15 +673,16 @@ async def test_move_to_tomorrow_is_offered_only_when_it_changes_something(site):
     assert "→ завтра" not in archive and 'value="waiting"' not in archive
 
 
-def _node(script: str) -> str:
+def _node(script: str, tz: str | None = None) -> str:
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
     js = (Path(views.__file__).parent / "app.js").read_text()
     stub = ("const window = globalThis; const listeners = [];"
             "const document = {addEventListener: () => {}, querySelectorAll: () => []};"
-            "globalThis.addEventListener = () => {};")
-    out = subprocess.run([node, "-e", stub + js + script], capture_output=True, text=True, timeout=30)
+            "globalThis.addEventListener = () => {}; globalThis.setInterval = () => 0;")
+    env = {**os.environ, "TZ": tz} if tz else None
+    out = subprocess.run([node, "-e", stub + js + script], capture_output=True, text=True, timeout=30, env=env)
     assert out.returncode == 0, out.stderr
     return out.stdout.strip()
 

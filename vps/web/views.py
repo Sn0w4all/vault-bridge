@@ -24,7 +24,7 @@ MONTHS_NOM = ("Январь", "Февраль", "Март", "Апрель", "М�
               "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
 TITLE_LIMIT = 100
 PERSON_LIMIT = 40
-VERSION = "2.0.2"
+VERSION = "2.0.3"
 # T // W // H, each letter in its own colour of the palette.
 LOGO = '<b class="lt">T</b><i>//</i><b class="lw">W</b><i>//</i><b class="lh">H</b>'
 REMINDER_LIMIT = 80
@@ -273,13 +273,15 @@ def row(task: dict[str, Any], today: dt.date, back: str, csrf: str, show_area: b
 
 
 def _group(name: str, items: list[dict[str, Any]], today: dt.date, back: str, csrf: str,
-           cls: str = "", show_area: bool = True) -> str:
-    """A time group: what to do first, then «жду» — what waits for an answer by the same time."""
-    if not items:
+           cls: str = "", show_area: bool = True, lead: str = "") -> str:
+    """A time group: what to do first, then «жду» — what waits for an answer by the same time.
+
+    `lead` goes under the heading, before the rows; a group with a lead shows even when empty."""
+    if not items and not lead:
         return ""
     todo = [t for t in items if t["status"] != "waiting"]
     waiting = [t for t in items if t["status"] == "waiting"]
-    html = f'<section class="grp {cls}"><h3>{name}<em>{len(items)}</em></h3>'
+    html = f'<section class="grp {cls}"><h3>{name}<em>{len(items)}</em></h3>{lead}'
     if todo:
         html += f'<ul>{"".join(row(t, today, back, csrf, show_area) for t in todo)}</ul>'
     if waiting:
@@ -331,28 +333,30 @@ def _week(data: dict[str, Any], today: dt.date) -> str:
 
 
 def today_page(tasks: dict[str, Any], week: dict[str, Any], csrf: str, error: str | None = None) -> str:
+    """One column read top to bottom by time: what is fixed today (events), what to do today
+    (overdue, today), the coming week under its strip of days, and waiting with no date."""
     today = dt.date.fromisoformat(tasks["today"])
-    iso, soon = today.isoformat(), (today + dt.timedelta(days=AHEAD_DAYS)).isoformat()
+    # The strip shows AHEAD_DAYS days from today, and «Неделя» lists exactly the rest of them.
+    iso, end = today.isoformat(), (today + dt.timedelta(days=AHEAD_DAYS - 1)).isoformat()
     active = [t for t in tasks["tasks"] if t["status"] in ("open", "waiting")]
-    groups = [
-        _group("Просрочено", [t for t in active if t["due"] and t["due"] < iso], today, "/", csrf, "late"),
-        _group("Сегодня", [t for t in active if t["due"] == iso], today, "/", csrf, "today"),
-        _group("Неделя", [t for t in active if t["due"] and iso < t["due"] <= soon], today, "/", csrf),
-        # Waiting with no date has no other place in time: it closes the page.
-        _group("Без срока", [t for t in active if not t["due"] and t["status"] == "waiting"], today, "/", csrf),
-    ]
+    now = (_group("Просрочено", [t for t in active if t["due"] and t["due"] < iso], today, "/", csrf, "late")
+           + _group("Сегодня", [t for t in active if t["due"] == iso], today, "/", csrf, "today"))
+    week_tasks = [t for t in active if t["due"] and iso < t["due"] <= end]
+    listing = (now or '<p class="empty">На сегодня задач нет.</p>') + _group(
+        "Неделя", week_tasks, today, "/", csrf, "soon", lead=_week(week, today))
+    # Waiting with no date has no other place in time: it closes the page.
+    listing += _group("Без срока", [t for t in active if not t["due"] and t["status"] == "waiting"],
+                      today, "/", csrf)
     nodue = len([t for t in active if not t["due"] and t["status"] == "open"])
-    listing = "".join(groups) or '<p class="empty">На сегодня ничего. Можно передохнуть.</p>'
     if nodue:
         listing += f'<p class="more-link"><a href="/tasks">Без срока: {nodue} →</a></p>'
     events = _events_today(week["events"], today)
     ev = ("".join(_event_line(e) for e in events) if events
           else '<li class="empty">Событий нет</li>')
-    body = f"""<div class="cols"><div>{_error(error)}{quick_add(csrf, "/")}
+    body = f"""<div class="day">{_error(error)}{quick_add(csrf, "/")}
 <h1>Сегодня<small>{DAYS_FULL[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}</small></h1>
-<div class="glass list">{listing}</div></div>
-<aside><div class="glass"><h3>неделя</h3>{_week(week, today)}</div>
-<div class="glass"><h3>события сегодня<em>{len(events)}</em></h3><ul class="evs">{ev}</ul></div></aside></div>"""
+<section class="glass events"><h3>события сегодня<em>{len(events)}</em></h3><ul class="evs">{ev}</ul></section>
+<div class="glass list">{listing}</div></div>"""
     return page("Сегодня", body, "/", csrf, today)
 
 

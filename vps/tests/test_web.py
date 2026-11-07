@@ -314,6 +314,7 @@ async def test_today_shows_what_matters_now_with_list_colours(site):
         5: task(id=5, title="Через месяц", due=iso(30)),
         6: task(id=6, title="Без срока 1"), 7: task(id=7, title="Без срока 2", area="personal"),
         8: task(id=8, title="Моя", due=iso(1), person="Я"),
+        9: task(id=9, title="За краем полосы", due=iso(7)),
     }
     site.api.events = [event(start=f"{iso(0)}T11:00+03:00"),
                        event(id="g", title="Обед", kind="google", start=f"{iso(0)}T13:00+03:00",
@@ -322,16 +323,35 @@ async def test_today_shows_what_matters_now_with_list_colours(site):
     await log_in(site)
     page = await (await site.get("/")).text()
     heads = re.findall(r"<h3>([^<]+)<em>(\d+)</em>", page)
-    assert heads[:4] == [("Просрочено", "1"), ("Сегодня", "1"), ("Неделя", "2"), ("Без срока", "1")]
+    # One column by time: what is fixed today, what to do today, the week, waiting with no date.
+    assert heads == [("события сегодня", "2"), ("Просрочено", "1"), ("Сегодня", "1"), ("Неделя", "2"),
+                     ("Без срока", "1")]
     assert "Через месяц" not in page and "Без срока: 2 →" in page
+    # The week strip shows today and six days after it, and «Неделя» lists exactly those days.
+    assert "За краем полосы" not in page and page.count('class="wd') == 7
     assert "<script>x" not in page and "&lt;script&gt;" in page and "@Ира &lt;i&gt;" in page
     assert "@Я" not in page                                   # the owner is not named
     assert '<li class="row personal open">' in page and '<span class="tag personal">личное</span>' in page
     assert 'class="due late"' in page
-    side = page.split("события сегодня")[1]
-    assert "Созвон" in side and "Обед" in side and "Через неделю" not in side
+    events = page.split("события сегодня")[1].split("Просрочено")[0]
+    assert "Созвон" in events and "Обед" in events and "Через неделю" not in page
+    # The strip opens «Неделя»: after today's tasks, before the first task of the week.
+    week = page.split("<h3>Неделя")[1]
+    assert "Сегодняшнее" not in week and week.index('class="week"') < week.index("Моя")
     assert site.api.calls[-1] == ("calendar", f"{iso(0)}..{iso(6)}", None)
     assert f'href="/calendar?m={iso(0)[:7]}&amp;day={iso(0)}&amp;f=all"' in page
+
+
+async def test_today_with_nothing_keeps_events_and_the_week_strip(site):
+    site.api.today = TODAY.isoformat()
+    site.api.tasks = {}
+    await log_in(site)
+    page = await (await site.get("/")).text()
+    heads = re.findall(r"<h3>([^<]+)<em>(\d+)</em>", page)
+    assert heads == [("события сегодня", "0"), ("Неделя", "0")]
+    assert "Событий нет" in page and "На сегодня задач нет." in page
+    assert page.index("Событий нет") < page.index("На сегодня задач нет.") < page.index('class="week"')
+    assert page.count('class="wd') == 7
 
 
 async def test_quick_add_makes_a_task_with_me_by_default(site):

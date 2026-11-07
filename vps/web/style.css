@@ -73,7 +73,7 @@ h3 em { font-style: normal; color: var(--dim); }
   margin-bottom: 16px; backdrop-filter: blur(10px); }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; align-items: start; }
 .cols.cal { grid-template-columns: minmax(0, 1fr) 380px; }
-aside h3:first-child, .list > .grp:first-child h3 { margin-top: 2px; }
+aside h3:first-child, .list > .grp:first-child h3, .events h3 { margin-top: 2px; }
 .empty, .hint { color: var(--mut); margin: 8px 0; }
 .more-link { margin: 10px 0 2px; font-size: 13px; }
 .error { color: var(--late); border-color: rgba(255, 106, 61, .4); }
@@ -164,12 +164,13 @@ a.t:hover { color: var(--acc); text-decoration: none; }
 .wd small { font-size: 10px; color: var(--mut); font-family: var(--mono); letter-spacing: 1px; }
 .wd b { font-family: var(--mono); font-weight: 500; }
 .wd.cur b { color: var(--acc); }
+.grp.soon .week { margin: 4px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .dots { display: flex; gap: 3px; justify-content: center; min-height: 5px; }
 .dots i, .legend i { display: block; width: 5px; height: 5px; border-radius: 50%; }
 i.work { background: var(--work); }
 i.personal { background: var(--pers); }
 .evs li { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
-.evs time { font-family: var(--mono); font-size: 12px; color: var(--mut); width: 40px; flex: none; }
+.evs time { font-family: var(--mono); font-size: 12px; color: var(--mut); width: 64px; flex: none; white-space: nowrap; }
 .evs li.work .ic { color: var(--work); }
 .evs li.personal .ic { color: var(--pers); }
 .evs a { color: var(--tx); }

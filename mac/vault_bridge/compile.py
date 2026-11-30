@@ -52,10 +52,12 @@ class CompileStats:
 
 def uncompiled(cfg: Config, block: Block) -> list[str]:
     inbox = cfg.vault / block.inbox
-    if not inbox.is_dir():
+    if not inbox.is_dir() or inbox.resolve() != cfg.vault.resolve() / block.inbox:
         return []
     out = []
     for p in sorted(inbox.glob("*.md")):
+        if p.is_symlink() or not p.is_file():
+            continue
         meta, _ = split_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
         if meta.get("source") in INBOX_SOURCES and meta.get("compiled") != "true":
             out.append(p.relative_to(cfg.vault).as_posix())
@@ -223,22 +225,34 @@ def compile_block(cfg: Config, state: State, block: Block, files: list[str]) -> 
     # Batches keep each Claude run's context small; stop if a batch makes no progress.
     while files or changed or removed:
         tg_batch, own_batch = files[: cfg.compile_batch], list(changed)[:OWN_BATCH]
-        kept = owner_sections(cfg.vault / block.wiki)
+        prompt = build_prompt(cfg, block, tg_batch, own_batch, removed)
+        kept = owner_sections(cfg.vault / block.wiki) if cfg.llm_provider == "claude" else {}
         try:
-            reply = run_claude(cfg, block, build_prompt(cfg, block, tg_batch, own_batch, removed))
+            if cfg.llm_provider == "codex":
+                from vault_bridge.codex_wiki import run_wiki_batch
+
+                reply = run_wiki_batch(cfg, block, prompt, inbox_batch=tg_batch,
+                                       own_batch=own_batch, removed=removed)
+            else:
+                reply = run_claude(cfg, block, prompt)
         except (RuntimeError, subprocess.TimeoutExpired) as exc:
             res.error = str(exc)[:300]
             log.error("compile %s failed: %s", block.key, res.error)
             break
         finally:
             res.restored += restore_owner_sections(kept)
-        left = uncompiled(cfg, block)
-        res.processed += len(files) - len(left)
+        if cfg.llm_provider == "codex":
+            finished = set(tg_batch)  # the staged result already validated every one
+            left = [path for path in files if path not in finished]
+            res.processed += len(finished)
+        else:
+            left = uncompiled(cfg, block)
+            res.processed += len(files) - len(left)
         if (own_batch or removed) and DONE_MARK not in (reply or ""):
-            res.error = "Claude не подтвердил обработку заметок"
+            res.error = "Модель не подтвердила обработку заметок"
             break
         if tg_batch and len(left) >= len(files):
-            res.error = "Claude не отметил записки как compiled"
+            res.error = "Модель не отметила записки как compiled"
             break
         for path in own_batch:
             state.save_wiki_source(path, block.key, changed.pop(path))

@@ -448,3 +448,60 @@ def test_report_mentions_tags_only_when_something_happened(cfg):
                        tags.TagStats(tagged=3, written=2, added=["т"], review="ок", error="сбой"))
     assert "🏷" not in quiet
     assert "разобрано 3, записано 2, новые теги: т" in busy and "пересмотр: ок" in busy and "сбой" in busy
+
+
+def test_codex_tagging_uses_the_new_runner_and_keeps_existing_writer(env, monkeypatch):
+    cfg, state = env
+    cfg = replace(cfg, llm_provider="codex", codex_model="wiki", codex_tag_model="tags")
+    note = inbox(cfg)
+
+    def complete(config, prompt, *, cwd):
+        assert config.codex_model == "tags"
+        assert cwd.is_dir() and not cwd.is_relative_to(cfg.vault)
+        assert "Встреча" in prompt
+        return '{"0":{"tags":["кц"],"new":[]}}'
+
+    monkeypatch.setattr(tags, "run_codex", complete)
+    result = tag_all(cfg, state, today=DAY)
+    assert result.error is None and result.tagged == 1
+    assert get_tags(note.read_text()) == ["work", "контакт_центр"]
+
+
+def test_codex_partial_tag_response_keeps_batch_pending(env):
+    cfg, state = env
+    cfg = replace(cfg, llm_provider="codex")
+    note = inbox(cfg)
+    result = tag_all(cfg, state, lambda *_: "{}", today=DAY)
+    assert result.error and result.tagged == 0
+    assert not state.tag_cache() and not get_tags(note.read_text())
+
+
+def test_tagging_preserves_an_edit_during_the_model_call(env):
+    cfg, state = env
+    cfg = replace(cfg, llm_provider="codex")
+    note = inbox(cfg)
+
+    def complete(*_):
+        note.write_text(note.read_text() + "Несинхронная правка владельца.\n")
+        return '{"0":{"tags":["кц"],"new":[]}}'
+
+    result = tag_all(cfg, state, complete, today=DAY)
+    assert result.written == 0
+    assert "Несинхронная правка владельца." in note.read_text()
+    assert not get_tags(note.read_text())
+
+
+def test_codex_does_not_read_a_linked_tag_dictionary(env, tmp_path):
+    cfg, state = env
+    original = cfg.vault / cfg.tags_file
+    outside = tmp_path / "outside.md"
+    outside.write_text("Недоступный словарь")
+    original.unlink()
+    original.symlink_to(outside)
+
+    def forbidden(*_):
+        raise AssertionError("model should not be invoked")
+
+    result = tag_all(replace(cfg, llm_provider="codex"), state, forbidden, today=DAY)
+    assert result.error
+    assert outside.read_text() == "Недоступный словарь"

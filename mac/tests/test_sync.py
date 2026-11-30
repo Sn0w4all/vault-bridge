@@ -52,7 +52,9 @@ def run(cfg, tmp_path, monkeypatch):
 def test_mac_builds_the_wiki_and_tags_and_reports(run, tmp_path):
     assert sync.run(args()) == 0
     assert run == ["compile", "tags"]
-    assert State(tmp_path / "state.db").get("last_success")
+    state = State(tmp_path / "state.db")
+    assert state.get("last_success")
+    assert state.get("last_provider") == "claude"
     assert "вики" in Api.notes[-1]
     assert "из TG" not in Api.notes[-1] and "из волта" not in Api.notes[-1]
 
@@ -79,3 +81,40 @@ def test_report_shows_each_block(cfg):
     text = sync.report(cfg, stats)
     assert "вики «Работа» ✅ 2 записок, 1 заметок" in text
     assert "вики «Личное» ⚠️ 0 записок, осталось 3: лимит" in text
+
+
+def test_codex_partial_result_stays_due_and_reports_once(run, cfg, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr(sync.config_mod, "load", lambda _: replace(cfg, llm_provider="codex"))
+    monkeypatch.setattr(
+        sync, "compile_all",
+        lambda *_: CompileStats({"work": BlockResult(remaining=1, error="Codex: timeout")}),
+    )
+
+    assert sync.run(args()) == 1
+    assert sync.run(args()) == 1
+    assert len(Api.notes) == 1
+    assert "Codex: timeout" in Api.notes[0]
+    assert State(tmp_path / "state.db").get("last_success") is None
+
+
+def test_codex_tag_error_stays_due(run, cfg, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr(sync.config_mod, "load", lambda _: replace(cfg, llm_provider="codex"))
+    monkeypatch.setattr(sync, "tag_all", lambda *_: TagStats(error="Codex: invalid result"))
+
+    assert sync.run(args()) == 1
+    assert "Codex: invalid result" in Api.notes[0]
+    assert State(tmp_path / "state.db").get("last_success") is None
+
+
+
+def test_successful_codex_run_records_provider(run, cfg, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr(sync.config_mod, "load", lambda _: replace(cfg, llm_provider="codex"))
+    assert sync.run(args()) == 0
+    state = State(tmp_path / "state.db")
+    assert state.get("last_provider") == "codex" and state.get("last_success")

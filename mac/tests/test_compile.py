@@ -366,3 +366,22 @@ def test_agent_may_edit_the_rest_of_the_page_and_a_failed_run_still_restores(cfg
     assert res.error == "timeout" and res.restored == 1
     assert moved.read_text() == f"# лидеры\n## Текущее состояние\n- факт\n\n{OWNER}"
     assert broken.read_text() == f"# Иванов\n{OWNER}"
+
+
+def test_codex_batch_counts_its_own_progress_when_another_input_arrives(cfg, state, tmp_path, monkeypatch):
+    from vault_bridge import codex_wiki
+
+    cfg = replace(cfg, llm_provider="codex")
+    first = raw(cfg, "first.md")
+    calls = []
+
+    def run_batch(cfg_, block, prompt, *, inbox_batch, own_batch, removed):
+        calls.append(inbox_batch)
+        first.write_text(first.read_text().replace("compiled: false", "compiled: true"))
+        raw(cfg, "new.md")
+        return "ГОТОВО"
+
+    monkeypatch.setattr(codex_wiki, "run_wiki_batch", run_batch)
+    result = compile_all(cfg, tmp_path / "bk", state).blocks["work"]
+    assert result.error is None and result.processed == 1 and result.remaining == 1
+    assert calls == [["Inbox/Work/first.md"]]

@@ -20,10 +20,11 @@ import subprocess
 import tempfile
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
+from vault_bridge.codex import run_codex
 from vault_bridge.compile import claude_env
 from vault_bridge.config import Config
 from vault_bridge.notes import atomic_write, get_tags, iter_notes, set_tags, split_frontmatter
@@ -142,12 +143,21 @@ def ask_claude(cfg: Config, prompt: str) -> str:
     return proc.stdout
 
 
+def ask_codex(cfg: Config, prompt: str) -> str:
+    cfg = replace(cfg, codex_model=cfg.codex_tag_model or cfg.codex_model)
+    with tempfile.TemporaryDirectory(prefix="vault-bridge-tags-") as directory:
+        try:
+            return run_codex(cfg, prompt, cwd=Path(directory))
+        except RuntimeError as exc:
+            raise TagError(str(exc)) from None
+
+
 def parse_json(reply: str) -> dict[str, Any]:
     start, end = reply.find("{"), reply.rfind("}")
     try:
         data = json.loads(reply[start : end + 1])
-    except ValueError as exc:
-        raise TagError(f"ответ модели не JSON: {reply[:80]!r}") from exc
+    except ValueError:
+        raise TagError("ответ модели не JSON") from None
     if not isinstance(data, dict):
         raise TagError("ответ модели не объект")
     return data
@@ -158,8 +168,9 @@ def collect(cfg: Config) -> list[Note]:
     for key, block in cfg.blocks.items():
         for folder in (block.inbox, block.wiki):
             root = cfg.vault / folder
-            if root.is_dir():
-                found += [(key, p, False) for p in sorted(root.glob("*.md")) if p.name not in SKIP]
+            if root.is_dir() and root.resolve() == cfg.vault.resolve() / folder:
+                found += [(key, p, False) for p in sorted(root.glob("*.md"))
+                          if p.name not in SKIP and not p.is_symlink() and p.is_file()]
     found += [(key, p, True) for key, p in iter_notes(cfg) if p.suffix == ".md"]
 
     notes = []
@@ -189,6 +200,17 @@ def _shown(counts: Counter[str]) -> str:
     return "\n".join(f"- {t}: {n}" for t, n in counts.most_common(CANDIDATES_SHOWN)) or "нет"
 
 
+def _validate_tag_batch(reply: dict[str, Any], size: int) -> None:
+    if set(reply) != {str(i) for i in range(size)}:
+        raise TagError("Codex: ответ не покрывает всю пачку тегов")
+    for item in reply.values():
+        if not isinstance(item, dict) or set(item) != {"tags", "new"}:
+            raise TagError("Codex: неверная структура тегов")
+        if any(not isinstance(values, list) or not all(isinstance(v, str) for v in values)
+               for values in item.values()):
+            raise TagError("Codex: неверные значения тегов")
+
+
 def tag_block(cfg: Config, state: State, book: Book, key: str, todo: list[Note], ask: Ask,
               candidates: str) -> int:
     done = 0
@@ -201,6 +223,8 @@ def tag_block(cfg: Config, state: State, book: Book, key: str, todo: list[Note],
                   .replace("{{TAGS}}", _listing(book)).replace("{{CANDIDATES}}", candidates)
                   .replace("{{NOTES}}", json.dumps(payload, ensure_ascii=False)))
         reply = parse_json(ask(cfg, prompt))
+        if cfg.llm_provider == "codex":
+            _validate_tag_batch(reply, len(batch))
         for i, note in enumerate(batch):
             item = reply.get(str(i))
             if not isinstance(item, dict):
@@ -247,6 +271,12 @@ def review(cfg: Config, state: State, book: Book, ask: Ask, live: set[str]) -> s
               .replace("{{USAGE}}", "\n".join(f"- {t}: {usage[t]}" for t in book.tags) or "нет")
               .replace("{{CANDIDATES}}", _shown(_candidates(cache, live))))
     reply = parse_json(ask(cfg, prompt))
+    if cfg.llm_provider == "codex":
+        merge, remove, add = reply.get("merge"), reply.get("remove"), reply.get("add")
+        if (not isinstance(merge, dict) or not all(isinstance(v, str) for v in merge.values())
+                or any(not isinstance(values, list) or not all(isinstance(v, str) for v in values)
+                       for values in (remove, add))):
+            raise TagError("Codex: неверная структура пересмотра тегов")
     protected = set(DOMAINS.values())
     merged, removed, added = {}, [], []
     for old, new in (reply.get("merge") or {}).items():
@@ -280,7 +310,7 @@ def review(cfg: Config, state: State, book: Book, ask: Ask, live: set[str]) -> s
     return f"{', '.join(parts)}, всего тегов {len(book.tags)}"
 
 
-def write_tags(state: State, book: Book, notes: list[Note]) -> int:
+def write_tags(cfg: Config, state: State, book: Book, notes: list[Note]) -> int:
     cache = state.tag_cache()
     known = set(book.tags)
     written = 0
@@ -291,13 +321,22 @@ def write_tags(state: State, book: Book, notes: list[Note]) -> int:
         auto = {t for t in entry.themes if t in known}
         if note.block in DOMAINS:
             auto.add(DOMAINS[note.block])
-        current = get_tags(note.text)
+        try:
+            if note.path.resolve() != cfg.vault.resolve() / note.rel or note.path.is_symlink():
+                continue
+            current_text = note.path.read_bytes().decode("utf-8", errors="replace")
+        except FileNotFoundError:
+            continue
+        current_body = split_frontmatter(current_text)[1]
+        if hashlib.sha256(current_body.encode()).hexdigest() != note.body_hash:
+            continue
+        current = get_tags(current_text)
         # In their own notes the owner's tags stay; Inbox and Wiki belong to this step.
         manual = {t for t in current if t not in entry.written} if note.own else set()
         want = sorted(auto | manual)
         if want != sorted(current):
             times = note.path.stat()
-            atomic_write(note.path, set_tags(note.text, want))
+            atomic_write(note.path, set_tags(current_text, want))
             if note.own:  # tags must not lift an old note to "recently changed"
                 os.utime(note.path, (times.st_atime, times.st_mtime))
             written += 1
@@ -307,9 +346,13 @@ def write_tags(state: State, book: Book, notes: list[Note]) -> int:
     return written
 
 
-def tag_all(cfg: Config, state: State, ask: Ask = ask_claude, today: dt.date | None = None) -> TagStats:
+def tag_all(cfg: Config, state: State, ask: Ask | None = None, today: dt.date | None = None) -> TagStats:
+    ask = ask if ask is not None else (ask_codex if cfg.llm_provider == "codex" else ask_claude)
     stats = TagStats()
-    path = cfg.vault / cfg.tags_file
+    relative = Path(cfg.tags_file)
+    path = cfg.vault / relative
+    if relative.is_absolute() or ".." in relative.parts or path.resolve() != cfg.vault.resolve() / relative:
+        return TagStats(error="Словарь тегов находится вне разрешённого пути")
     if not path.is_file():
         return stats
     book = Book(path)
@@ -340,6 +383,6 @@ def tag_all(cfg: Config, state: State, ask: Ask = ask_claude, today: dt.date | N
         except (TagError, OSError, subprocess.SubprocessError) as exc:
             stats.error = f"пересмотр: {exc}"[:200]
     book.save()
-    stats.written = write_tags(state, book, notes)
+    stats.written = write_tags(cfg, state, book, notes)
     log.info("tags: %d parsed, %d written, added %s", stats.tagged, stats.written, stats.added)
     return stats

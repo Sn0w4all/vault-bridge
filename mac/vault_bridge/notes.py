@@ -95,10 +95,10 @@ def iter_notes(cfg: Config) -> Iterator[tuple[str, Path]]:
     found: list[tuple[float, str, Path]] = []
     for key, block in cfg.blocks.items():
         root = cfg.vault / block.folder
-        if not root.is_dir():
+        if not root.is_dir() or root.resolve() != cfg.vault.resolve() / block.folder:
             continue
         for p in root.rglob("*"):
-            if p.suffix not in (".md", ".canvas") or not p.is_file():
+            if p.suffix not in (".md", ".canvas") or p.is_symlink() or not p.is_file():
                 continue
             if _excluded(p.relative_to(cfg.vault), cfg):
                 continue

@@ -91,6 +91,7 @@ def run(args: argparse.Namespace) -> int:
     if args.if_due and not is_due(state, cfg.run_after_hour, now):
         return 0
 
+    log.info("vault sync started, llm_provider=%s", cfg.llm_provider)
     client: BridgeClient | None = None
     try:
         with _api(cfg) as url:
@@ -100,7 +101,16 @@ def run(args: argparse.Namespace) -> int:
             t = _tags(cfg, state) if not args.no_compile else TagStats()
             text = report(cfg, c, t)
             log.info(text)
+            partial = cfg.llm_provider == "codex" and (
+                any(r.error or r.remaining for r in c.blocks.values()) or bool(t.error)
+            )
+            if partial:
+                if state.get("last_error_day") != now.date().isoformat():
+                    client.notify(text)
+                    state.set("last_error_day", now.date().isoformat())
+                return 1
             client.notify(text)
+        state.set("last_provider", cfg.llm_provider)
         state.set("last_success", now.date().isoformat())
         return 0
     except Exception as exc:

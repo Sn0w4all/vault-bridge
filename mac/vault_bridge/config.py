@@ -24,6 +24,12 @@ class Config:
     remote_port: int = 8088
     api_url: str | None = None
     run_after_hour: int = 5
+    llm_provider: str = "claude"
+    codex_bin: str = "/opt/homebrew/bin/codex"
+    codex_home: str = "~/.vault-bridge/codex"
+    codex_https_proxy: str | None = None
+    codex_model: str | None = None
+    codex_tag_model: str | None = None
     claude_bin: str = "claude"
     claude_model: str | None = None
     claude_oauth_token: str | None = None
@@ -48,4 +54,12 @@ def load(path: Path) -> Config:
         raise SystemExit(f"{vault} does not look like an Obsidian vault (no .obsidian/)")
     if "exclude" in raw:
         raw["exclude"] = tuple(raw["exclude"])
-    return Config(vault=vault, blocks=blocks, **raw)
+    cfg = Config(vault=vault, blocks=blocks, **raw)
+    if cfg.llm_provider not in {"claude", "codex"}:
+        raise ValueError("llm_provider must be codex or claude")
+    if cfg.llm_provider == "codex" and (
+        not Path(cfg.codex_bin).is_absolute()
+        or Path(cfg.codex_home).expanduser().resolve() == (Path.home() / ".codex").resolve()
+    ):
+        raise ValueError("Codex requires an absolute binary and a dedicated codex_home")
+    return cfg

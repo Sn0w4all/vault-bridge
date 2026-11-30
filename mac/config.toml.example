@@ -4,7 +4,7 @@
 vault = "/Users/antonzotov/Obsidian/Vault"
 
 # VPS running the bridge container; reached with `ssh -L`, key auth only.
-ssh_host = "root@5.39.253.253"
+ssh_host = "root@185.224.208.129"
 remote_port = 8088
 # Same value as API_TOKEN in the VPS .env.
 api_token = "change-me-long-random"
@@ -14,7 +14,15 @@ api_token = "change-me-long-random"
 # Daily run: the first hourly launchd tick after this hour does the sync.
 run_after_hour = 5
 
-# Wiki compilation via Claude Code (subscription, no API key).
+# Codex handles Wiki and tags on the Mac. Anthropic on the VPS is separate.
+llm_provider = "codex"
+codex_bin = "/opt/homebrew/bin/codex"
+codex_home = "~/.vault-bridge/codex"
+# codex_https_proxy = "http://127.0.0.1:7890"
+# codex_model = "..."
+# codex_tag_model = "..."
+
+# Retain these settings if Claude is needed for rollback.
 claude_bin = "/opt/homebrew/bin/claude"
 # claude_model = "sonnet"
 # Long-lived token from `claude setup-token`. Optional: use it when the browser login

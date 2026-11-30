@@ -32,4 +32,4 @@ chmod 600 .env
 
 # The bot needs the key too, so both containers are recreated with the new .env.
 docker compose -p vault-bridge --profile web up -d
-echo "Готово: https://antonkz.duckdns.org:${WEB_PORT:-9444}"
+echo "Готово: https://${WEB_HOST:-antonkg.duckdns.org}:${WEB_PORT:-9444}"

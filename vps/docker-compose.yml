@@ -87,7 +87,7 @@ services:
     ports:
       - "${WEB_PORT:-9444}:9444"
     volumes:
-      - ${WEB_CERT_DIR:-/root/cert/antonkz.duckdns.org}:/certs:ro
+      - ${WEB_CERT_DIR:-/root/cert/antonkg.duckdns.org}:/certs:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -24,7 +24,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-HOST = "root@5.39.253.253"
+HOST = "root@185.224.208.129"
 REMOTE = "/opt/vault-bridge"
 HOME = Path.home() / ".vault-bridge"
 BACKUPS = HOME / "vps-backups"

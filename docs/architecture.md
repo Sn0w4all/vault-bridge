@@ -1,5 +1,7 @@
 # Vault Bridge: архитектура
 
+**Рабочая среда** — KG, `/opt/vault-bridge`. Вики и теги собираются на Mac. Стек на старом KZ остановлен и оставлен для ручного возврата. [Инструкция KG](https://github.com/Sn0w4all/vps-infra/blob/main/docs/vps-kg.md).
+
 Схема Mac обновлена 30.11.2026. Версия веба 2.0.4 ([история версий](../CHANGELOG.md)). Схемы C4 и сценарии: [architecture-c4.html](architecture-c4.html). Подробная схема: [architecture.html](architecture.html). Целевая схема и план переноса: [architecture-proposed.html](architecture-proposed.html), [migration-plan.md](migration-plan.md).
 
 ## Назначение

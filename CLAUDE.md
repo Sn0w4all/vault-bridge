@@ -14,7 +14,9 @@ Telegram-группа с темами ↔ волт Obsidian, вики и тег�
 
 launchd запускает код прямо из `~/dev/vault-bridge/mac`. Папку нельзя двигать без правки `~/Library/LaunchAgents/com.vault-bridge.*.plist`.
 
-## Деплой VPS
+Стек Vault Bridge на KZ остановлен. Возврат на старый KZ требует ручного переноса актуальных данных по [инструкции KG](https://github.com/Sn0w4all/vps-infra/blob/main/docs/vps-kg.md).
+
+## Деплой на KG
 
 Запускать из корня репозитория:
 

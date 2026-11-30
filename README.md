@@ -1,5 +1,7 @@
 # Vault Bridge — Telegram ↔ Obsidian
 
+Бот, API, распознавание, Obsidian Sync и веб задач работают на **KG**. Вики и метки собирает Codex CLI на Mac. Стек Vault Bridge на **KZ** остановлен и сохранён для ручного отката. [Веб задач](https://antonkg.duckdns.org:9444/) · [Инструкция KG](https://github.com/Sn0w4all/vps-infra/blob/main/docs/vps-kg.md).
+
 Веб 2.0.4 от 07.11.2026. Изменения Mac описаны в [журнале версий](CHANGELOG.md).
 
 Приватная TG-группа с 5 темами, синхронизированная с волтом Obsidian и Google Calendar. Подробная документация: [docs/](docs/README.md).
@@ -78,8 +80,9 @@ Mac, раз в сутки:  COMPILE → TAGS (Codex CLI) → отчёт в «Т�
 
 ### 3. Рабочий VPS (KG)
 ```bash
-rsync -av --exclude .env --exclude .venv --exclude data vps/ root@<VPS>:/opt/vault-bridge/
-ssh root@<VPS>
+rsync -av --exclude .env --exclude .venv --exclude data vps/ root@185.224.208.129:/opt/vault-bridge/
+ssh root@185.224.208.129
+cd /opt/vault-bridge
 cd /opt/vault-bridge && cp env.example .env && nano .env   # TELEGRAM_BOT_TOKEN, OWNER_ID, API_TOKEN
 bash ops/deploy.sh
 ```
@@ -102,7 +105,7 @@ CODEX_HOME="$HOME/.vault-bridge/codex" /opt/homebrew/bin/codex -c 'cli_auth_cred
 uv run --offline --no-sync python sync.py --once
 ```
 
-Войдите через ChatGPT с тем же прокси, который будет использовать синк. Проверка `login status` показывает сохранённый вход. `ssh root@<VPS>` должен проходить по ключу без пароля. `--once` обрабатывает волт из конфига и отправляет отчёт в «Тех». Для проверки нового исполнителя сначала используйте отдельный волт и состояние по [чек-листу](docs/testing.md#проверка-codex-на-mac).
+Войдите через ChatGPT с тем же прокси, который будет использовать синк. Проверка `login status` показывает сохранённый вход. `ssh root@185.224.208.129` должен проходить по ключу без пароля. `--once` обрабатывает волт из конфига и отправляет отчёт в «Тех». Для проверки нового исполнителя сначала используйте отдельный волт и состояние по [чек-листу](docs/testing.md#проверка-codex-на-mac).
 
 Для возврата дождитесь конца текущего запуска, переключите `llm_provider = "claude"` и проверьте сохранённые `claude_*` настройки. Действующие пути, очередь и база состояния общие для обоих исполнителей. При восстановлении файлов и базы используйте согласованную пару снимков.
 

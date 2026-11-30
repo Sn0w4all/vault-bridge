@@ -1,5 +1,7 @@
 # Документация Vault Bridge
 
+Рабочий VPS — **KG**. **KZ** — прежний сервер, сохранённый для ручного отката. [Инструкция KG](https://github.com/Sn0w4all/vps-infra/blob/main/docs/vps-kg.md). Действующий стек Vault Bridge работает на KG, Codex CLI для вики и тегов — на Mac.
+
 | Документ | Что внутри |
 |---|---|
 | [../README.md](../README.md) | установка и настройка |

@@ -1,5 +1,7 @@
 # План: синхронизация с волтом переезжает на VPS
 
+Исторический план переноса синхронизации с Mac на VPS в начале ноября. После отдельного переезда 29 ноября серверный стек работает на **KG**, прежний **KZ** хранится как резерв. [Журнал KZ → KG](https://github.com/Sn0w4all/vps-infra/blob/main/docs/kz-to-kg.html).
+
 Схема: [architecture-proposed.html](architecture-proposed.html). Текущая: [architecture.html](architecture.html).
 
 **Цель.** Сообщение из Telegram попадает в Obsidian сразу с сервера, без Mac. Mac отвечает только за вики.

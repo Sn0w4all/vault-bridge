@@ -10,7 +10,7 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-from vault_bridge.codex import run_codex
+from vault_bridge.codex import run_codex, with_model_fallback
 from vault_bridge.config import Block, Config
 from vault_bridge.notes import _excluded, atomic_write, get_tags, split_frontmatter
 
@@ -470,31 +470,35 @@ def run_wiki_batch(
     deleted = _source_batch(cfg, own, removed, own=True)
     inputs = pending | selected
     want = dict(zip(_COMPLETION_KEYS, (inbox_batch, own_batch, removed), strict=True))
-    try:
-        if any(_safe_path(cfg.vault, name).exists() for name in deleted):
-            raise RuntimeError("Codex wiki: a removed source is present")
-        before = _snapshot(cfg.vault, wiki, inputs)
+
+    def stage_wiki(attempt_cfg: Config, snapshot: dict[Path, bytes]) -> dict[Path, bytes]:
         with tempfile.TemporaryDirectory(prefix="vault-bridge-wiki-") as tmp:
             stage = Path(tmp).resolve()
             for folder in (inbox, own, wiki):
                 (stage / folder).mkdir(parents=True, exist_ok=True)
-            for name, data in before.items():
+            for name, data in snapshot.items():
                 path = stage / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             cwd = stage / os.path.commonpath((inbox, own, wiki))
             reply = run_codex(
-                cfg, f"{prompt}\n\n{_INSTRUCTIONS}\n{json.dumps(want, ensure_ascii=False)}",
+                attempt_cfg, f"{prompt}\n\n{_INSTRUCTIONS}\n{json.dumps(want, ensure_ascii=False)}",
                 cwd=cwd, write=True, schema=_COMPLETION_SCHEMA,
             )
             _completion(reply, want)
-            after = _staged_files(stage)
-            edits = _check_vault_changes(cfg, wiki, inbox, own, before, after, pending, selected, deleted)
-            if _snapshot(cfg.vault, wiki, inputs) != before or any(
-                _safe_path(cfg.vault, name).exists() for name in deleted
-            ):
-                raise RuntimeError("Codex wiki: vault changed while the batch was running")
-            _publish(cfg.vault, before, edits, pending)
+            return _staged_files(stage)
+
+    try:
+        if any(_safe_path(cfg.vault, name).exists() for name in deleted):
+            raise RuntimeError("Codex wiki: a removed source is present")
+        before = _snapshot(cfg.vault, wiki, inputs)
+        after = with_model_fallback(cfg, lambda attempt: stage_wiki(attempt, before))
+        edits = _check_vault_changes(cfg, wiki, inbox, own, before, after, pending, selected, deleted)
+        if _snapshot(cfg.vault, wiki, inputs) != before or any(
+            _safe_path(cfg.vault, name).exists() for name in deleted
+        ):
+            raise RuntimeError("Codex wiki: vault changed while the batch was running")
+        _publish(cfg.vault, before, edits, pending)
     except (OSError, UnicodeError):
         raise RuntimeError("Codex wiki: could not safely read or publish the batch") from None
     return "ГОТОВО"

@@ -30,6 +30,7 @@ class Config:
     codex_https_proxy: str | None = None
     codex_model: str | None = None
     codex_tag_model: str | None = None
+    codex_fallback_model: str | None = None
     claude_bin: str = "claude"
     claude_model: str | None = None
     claude_oauth_token: str | None = None
@@ -62,4 +63,9 @@ def load(path: Path) -> Config:
         or Path(cfg.codex_home).expanduser().resolve() == (Path.home() / ".codex").resolve()
     ):
         raise ValueError("Codex requires an absolute binary and a dedicated codex_home")
+    if cfg.codex_fallback_model is not None and (
+        not isinstance(cfg.codex_fallback_model, str)
+        or not cfg.codex_fallback_model.strip()
+    ):
+        raise ValueError("codex_fallback_model must be a nonempty model name")
     return cfg

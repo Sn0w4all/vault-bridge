@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
-from vault_bridge.codex import run_codex
+from vault_bridge.codex import run_codex, with_model_fallback
 from vault_bridge.compile import claude_env
 from vault_bridge.config import Config
 from vault_bridge.notes import atomic_write, get_tags, iter_notes, set_tags, split_frontmatter
@@ -145,11 +145,15 @@ def ask_claude(cfg: Config, prompt: str) -> str:
 
 def ask_codex(cfg: Config, prompt: str) -> str:
     cfg = replace(cfg, codex_model=cfg.codex_tag_model or cfg.codex_model)
-    with tempfile.TemporaryDirectory(prefix="vault-bridge-tags-") as directory:
-        try:
-            return run_codex(cfg, prompt, cwd=Path(directory))
-        except RuntimeError as exc:
-            raise TagError(str(exc)) from None
+
+    def attempt(attempt_cfg: Config) -> str:
+        with tempfile.TemporaryDirectory(prefix="vault-bridge-tags-") as directory:
+            return run_codex(attempt_cfg, prompt, cwd=Path(directory))
+
+    try:
+        return with_model_fallback(cfg, attempt)
+    except RuntimeError as exc:
+        raise TagError(str(exc)) from None
 
 
 def parse_json(reply: str) -> dict[str, Any]:

@@ -21,6 +21,8 @@ codex_home = "~/.vault-bridge/codex"
 # codex_https_proxy = "http://127.0.0.1:7890"
 # codex_model = "..."
 # codex_tag_model = "..."
+# Retry once on a different model when Codex reports model capacity.
+# codex_fallback_model = "gpt-6-sol"
 
 # Retain these settings if Claude is needed for rollback.
 claude_bin = "/opt/homebrew/bin/claude"

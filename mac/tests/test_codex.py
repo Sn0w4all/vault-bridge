@@ -133,3 +133,41 @@ def test_codex_times_out_without_exposing_partial_output(
 
     assert "private text" not in str(failure.value)
     assert PROMPT not in str(failure.value)
+
+
+@pytest.mark.parametrize(
+    ("stderr", "model", "fallback", "expected"),
+    [
+        ("ERROR: Selected model is at capacity. Please try a different model.",
+         "primary", "reserve", ["primary", "reserve"]),
+        ("ERROR: Selected model is at capacity. Please try a different model.",
+         None, "reserve", [None, "reserve"]),
+        ("ERROR: Selected model is at capacity. Please try a different model.",
+         "primary", "primary", ["primary"]),
+        ("ERROR: Selected model is at capacity. Please try a different model.",
+         "primary", None, ["primary"]),
+        ("ERROR: HTTP 401 Unauthorized", "primary", "reserve", ["primary"]),
+        ("ERROR: HTTP 429 rate limit", "primary", "reserve", ["primary"]),
+    ],
+)
+def test_model_fallback_is_bounded_and_only_for_capacity(
+    monkeypatch, tmp_path, cfg, stderr, model, fallback, expected,
+):
+    from dataclasses import replace
+
+    from vault_bridge.codex import with_model_fallback
+
+    cfg = replace(cfg, codex_model=model, codex_fallback_model=fallback)
+    attempts = []
+
+    def fail(command, **kwargs):
+        attempts.append(_option(command, "--model") if "--model" in command else None)
+        return subprocess.CompletedProcess(command, 1, stdout="private stdout", stderr=stderr)
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    with pytest.raises(RuntimeError) as error:
+        with_model_fallback(cfg, lambda attempt: run_codex(attempt, PROMPT, cwd=tmp_path))
+
+    assert attempts == expected
+    assert "private" not in str(error.value)
+    assert ("перегружена" in str(error.value)) == ("at capacity" in stderr)

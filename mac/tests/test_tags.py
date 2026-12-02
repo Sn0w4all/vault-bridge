@@ -505,3 +505,24 @@ def test_codex_does_not_read_a_linked_tag_dictionary(env, tmp_path):
     result = tag_all(replace(cfg, llm_provider="codex"), state, forbidden, today=DAY)
     assert result.error
     assert outside.read_text() == "Недоступный словарь"
+
+
+def test_capacity_fallback_uses_tag_model_first_and_new_workspace(cfg, monkeypatch):
+    from vault_bridge.codex import CodexCapacityError
+
+    cfg = replace(cfg, codex_model="wiki", codex_tag_model="tags", codex_fallback_model="reserve")
+    stages = []
+
+    def attempt(attempt_cfg, prompt, *, cwd):
+        assert prompt == PLAIN
+        stages.append(cwd)
+        if len(stages) == 1:
+            assert attempt_cfg.codex_model == "tags"
+            raise CodexCapacityError("capacity")
+        assert attempt_cfg.codex_model == "reserve"
+        assert not stages[0].exists()
+        return "{}"
+
+    monkeypatch.setattr(tags, "run_codex", attempt)
+    assert tags.ask_codex(cfg, PLAIN) == "{}"
+    assert len(set(stages)) == 2

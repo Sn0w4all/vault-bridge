@@ -2,12 +2,37 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import subprocess
 import tempfile
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
+from typing import TypeVar
 
 from vault_bridge.config import Config
+
+log = logging.getLogger(__name__)
+T = TypeVar("T")
+_CAPACITY = re.compile(r"^ERROR:[ \t]+Selected model is at capacity\b", re.IGNORECASE | re.MULTILINE)
+
+
+class CodexCapacityError(RuntimeError):
+    """The selected model is temporarily at capacity."""
+
+
+def with_model_fallback(cfg: Config, attempt: Callable[[Config], T]) -> T:
+    try:
+        return attempt(cfg)
+    except CodexCapacityError:
+        fallback = cfg.codex_fallback_model
+        if fallback is None or fallback == cfg.codex_model:
+            raise
+        log.warning("Codex model at capacity, retrying once with the configured fallback model")
+    return attempt(replace(cfg, codex_model=fallback))
+
 
 DISABLED = ("apps", "browser_use", "browser_use_external", "hooks",
             "in_app_browser", "multi_agent", "plugins")
@@ -81,6 +106,8 @@ def run_codex(
             raise RuntimeError(f"Codex: запуск недоступен ({type(exc).__name__})") from None
 
         if proc.returncode:
+            if _CAPACITY.search(proc.stderr):
+                raise CodexCapacityError(f"Codex: выбранная модель перегружена (код {proc.returncode})")
             raise RuntimeError(f"Codex: {_failure_reason(proc.stderr)} (код {proc.returncode})")
         if result.is_file():
             reply = result.read_text(encoding="utf-8").strip()

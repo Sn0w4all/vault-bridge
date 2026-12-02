@@ -324,3 +324,35 @@ def test_allow_source_reference_on_indented_continuation(cfg, recovery, monkeypa
     sourced = "- Новый факт.\n  ^[tier:near, src:[[source]], 2026-11]\n"
     fake_runner(cfg, monkeypatch, change=lambda stage: write_file(stage, PAGE, "# Тема\n" + sourced + OWNER))
     assert run(cfg).startswith("ГОТОВО")
+
+
+def test_capacity_fallback_starts_from_clean_wiki_snapshot(cfg, recovery, monkeypatch):
+    from dataclasses import replace
+
+    from vault_bridge.codex import CodexCapacityError
+
+    cfg = replace(cfg, codex_model="primary", codex_fallback_model="reserve")
+    fake_runner(cfg, monkeypatch, change=lambda stage: write_file(
+        stage, PAGE, "# Тема\n- Не отдам свои слова. ^[tier:near, src:[[source]], 2026-11]\n" + OWNER,
+    ))
+    complete = codex_wiki.run_codex
+    stages = []
+
+    def attempt(config, prompt, *, cwd, write, schema):
+        assert not (cwd / "abandoned.md").exists()
+        assert (cwd / INBOX).read_text() == PENDING
+        stages.append(cwd)
+        if config.codex_model == "primary":
+            write_file(cwd, INBOX, "partial write")
+            write_file(cwd, Path("abandoned.md"), "partial write")
+            raise CodexCapacityError("capacity")
+        assert config.codex_model == "reserve"
+        assert cwd != stages[0] and not stages[0].exists()
+        assert (cfg.vault / INBOX).read_text() == PENDING
+        return complete(config, prompt, cwd=cwd, write=write, schema=schema)
+
+    monkeypatch.setattr(codex_wiki, "run_codex", attempt)
+    assert run(cfg) == "ГОТОВО"
+    assert len(stages) == 2
+    assert (cfg.vault / INBOX).read_text() == PENDING.replace("compiled: false", "compiled: true")
+    assert not (cfg.vault / "abandoned.md").exists()

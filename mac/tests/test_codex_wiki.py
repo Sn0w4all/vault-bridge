@@ -356,3 +356,35 @@ def test_capacity_fallback_starts_from_clean_wiki_snapshot(cfg, recovery, monkey
     assert len(stages) == 2
     assert (cfg.vault / INBOX).read_text() == PENDING.replace("compiled: false", "compiled: true")
     assert not (cfg.vault / "abandoned.md").exists()
+
+
+def test_history_retry_starts_clean_and_preserves_the_previous_journal_result(cfg, recovery, monkeypatch):
+    old = "- Начало задачи. ^[tier:near, src:[[private]], 2026-10]\n"
+    new = "- Итог задачи. ^[tier:near, src:[[source]], 2026-11]\n"
+    merged = "- Начало задачи. Итог задачи. ^[tier:near, src:[[private]], src:[[source]], 2026-11]\n"
+    original = "# Тема\n" + old + OWNER
+    write_file(cfg.vault, PAGE, original)
+    fake_runner(cfg, monkeypatch)
+    complete = codex_wiki.run_codex
+    stages = []
+
+    def attempt(config, prompt, *, cwd, write, schema):
+        assert (cwd / PAGE).read_text() == original
+        assert (cwd / INBOX).read_text() == PENDING
+        assert (cfg.vault / PAGE).read_text() == original
+        assert (cfg.vault / INBOX).read_text() == PENDING
+        stages.append(cwd)
+        if len(stages) == 1:
+            write_file(cwd, PAGE, "# Тема\n" + merged + OWNER)
+        else:
+            assert len(stages) == 2 and not stages[0].exists()
+            assert "Предыдущая версия не прошла проверку истории" in prompt
+            assert old.strip() in prompt
+            write_file(cwd, PAGE, "# Тема\n" + old + new + OWNER)
+        return complete(config, prompt, cwd=cwd, write=write, schema=schema)
+
+    monkeypatch.setattr(codex_wiki, "run_codex", attempt)
+    assert run(cfg) == "ГОТОВО"
+    assert len(stages) == 2
+    assert (cfg.vault / PAGE).read_text() == "# Тема\n" + old + new + OWNER
+    assert (cfg.vault / INBOX).read_text() == PENDING.replace("compiled: false", "compiled: true")

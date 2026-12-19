@@ -37,6 +37,8 @@ def test_prompt_keeps_lists_out_and_points_people_to_a_live_query():
     assert "```tasks\n  not done\n  path includes Tasks/\n  description includes 👤 Имя\n  ```" in text
     assert "Новую страницу ради одного запроса не заводи" in text
     assert "Итог важнее начала" in text
+    assert "Итог добавь отдельным пунктом" in text
+    assert "допиши итог в ту же строку" not in text
 
 
 def test_prompt_never_touches_the_owners_section():

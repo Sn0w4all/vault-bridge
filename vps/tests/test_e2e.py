@@ -982,7 +982,7 @@ async def test_lists_off_leave_the_vault_alone(writing):
 # --- web view of the lists (tracker step В) ------------------------------------------------
 import re  # noqa: E402
 
-from web.app import build_app as build_web  # noqa: E402
+from web import app as web_app  # noqa: E402
 from web.auth import hash_password  # noqa: E402
 from web.config import WebSettings  # noqa: E402
 
@@ -998,7 +998,8 @@ async def site(lists, monkeypatch):
     cfg = WebSettings(password_hash=hash_password(WEB_PASSWORD, iterations=1000),
                       secret="w" * 40, api_token="webkey",
                       bot_url=str(api.make_url("")).rstrip("/"))
-    async with TestClient(TestServer(build_web(cfg, secure=False))) as client:
+    monkeypatch.setattr(web_app, "_today", lambda _: lists.now.astimezone(ZoneInfo(cfg.tz)).date())
+    async with TestClient(TestServer(web_app.build_app(cfg, secure=False))) as client:
         await client.post("/login", data={"password": WEB_PASSWORD})
         page = await (await client.get("/")).text()
         lists.csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
@@ -1271,13 +1272,19 @@ async def test_today_page_one_click_done_and_move_go_through_the_real_bot(site):
     assert "Купить билеты" not in await (await env.web.get("/")).text()
 
 
-async def test_quick_add_from_the_calendar_day_lands_on_that_day(site):
+@pytest.mark.parametrize(("now", "due_field"), [
+    (MONDAY, "06.11"),
+    (dt.datetime(2026, 12, 19, 9, 0, tzinfo=TZ), "06.11.2026"),
+    (dt.datetime(2027, 1, 1, 9, 0, tzinfo=TZ), "06.11.2026"),
+])
+async def test_quick_add_from_the_calendar_day_lands_on_that_day(site, now, due_field):
     env = site
+    env.now = now
     back = "/calendar?m=2026-11&day=2026-11-06&f=all"
     page = await (await env.web.get(back)).text()
-    assert 'name="due" class="due" value="06.11"' in page
+    assert f'name="due" class="due" value="{due_field}"' in page
     await env.web.post("/add", data={"csrf": env.csrf, "back": back, "kind": "task", "title": "Слайды",
-                                     "due": "06.11", "person": "Я", "area": "personal"})
+                                     "due": due_field, "person": "Я", "area": "personal"})
     (task,) = await db.tasks_active("personal")
     assert (task["title"], task["due"], task["person"]) == ("Слайды", "2026-11-06", "Я")
     day = (await (await env.web.get(back)).text()).split('class="glass dayp"')[1]

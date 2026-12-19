@@ -9,13 +9,12 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from web import views
+from web import app as web_app, views
 from web.app import COOKIE, build_app
 from web.auth import Sessions, Throttle, check_password, hash_password
 from web.config import WebSettings
@@ -23,6 +22,8 @@ from web.config import WebSettings
 PASSWORD = "correct horse battery"
 HASH = hash_password(PASSWORD, iterations=1000)
 SECRET = "s" * 40
+# The fake API, web handlers and date expectations share this clock.
+TODAY = dt.date(2026, 11, 3)
 
 
 def task(**kw: Any) -> dict[str, Any]:
@@ -40,7 +41,7 @@ class FakeBotApi:
         self.calls: list[tuple[str, str, Any]] = []
         self.refuse: str | None = None
         self.key = "webkey"
-        self.today = "2026-11-03"
+        self.today = TODAY.isoformat()
         self.app = web.Application()
         self.app.add_routes([
             web.get("/tasks", self.list), web.post("/tasks", self.add),
@@ -118,8 +119,9 @@ class FakeBotApi:
 
 
 @pytest.fixture
-async def site():
+async def site(monkeypatch):
     api = FakeBotApi()
+    monkeypatch.setattr(web_app, "_today", lambda _: dt.date.fromisoformat(api.today))
     api_server = TestServer(api.app)
     await api_server.start_server()
     cfg = WebSettings(password_hash=HASH, secret=SECRET, api_token="webkey",
@@ -184,11 +186,6 @@ async def log_in(client: TestClient) -> str:
     assert resp.status == 303 and resp.headers["Location"] == "/"
     page = await (await client.get("/")).text()
     return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
-
-
-# The web counts days by its own zone (WebSettings.tz), not by the machine clock: GitHub runs
-# on UTC, and from 21:00 to 24:00 UTC the two dates differ.
-TODAY = dt.datetime.now(ZoneInfo(WebSettings.model_fields["tz"].default)).date()
 
 
 def iso(days: int) -> str:
@@ -306,7 +303,6 @@ async def test_token_of_one_session_does_not_fit_another(site):
 
 # --- «Сегодня» ----------------------------------------------------------------------------------
 async def test_today_shows_what_matters_now_with_list_colours(site):
-    site.api.today = TODAY.isoformat()
     site.api.tasks = {
         1: task(id=1, title="<b>жирный</b> & <script>x</script>", due=iso(-2)),
         2: task(id=2, title="Сегодняшнее", due=iso(0), area="personal"),
@@ -344,7 +340,6 @@ async def test_today_shows_what_matters_now_with_list_colours(site):
 
 
 async def test_today_with_nothing_keeps_events_and_the_week_strip(site):
-    site.api.today = TODAY.isoformat()
     site.api.tasks = {}
     await log_in(site)
     page = await (await site.get("/")).text()
@@ -473,7 +468,7 @@ async def test_edit_page_saves_all_fields(site):
     csrf = await log_in(site)
     page = await (await site.get("/task/1")).text()
     assert 'value="Отчёт"' in page and '<option value="open" selected>' in page
-    assert f'value="{views.due_text("2026-11-05", TODAY)}"' in page and 'class="due"' in page
+    assert 'value="05.11"' in page and 'class="due"' in page
     form = {"csrf": csrf, "form": "edit", "back": "/tasks?f=work", "title": "Отчёт за год",
             "due": "", "person": "Аня", "status": "waiting"}
     resp = await site.post("/task/1", data=form, allow_redirects=False)
@@ -562,7 +557,7 @@ async def test_month_and_day_on_one_page_filtered_by_list(site):
     assert "11:00 Созвон" in page                           # the cell shows the time
     assert 'href="/calendar?m=2026-11&amp;day=2026-11-12&amp;f=all"' in page
     assert 'href="/calendar?m=2026-12&amp;f=all"' in page    # next month keeps the list
-    assert f'name="due" class="due" value="{views.due_text("2026-11-05", TODAY)}"' in page
+    assert 'name="due" class="due" value="05.11"' in page
     work = await (await site.get("/calendar?m=2026-11&day=2026-11-05&f=work")).text()
     assert "Созвон" in work and "Подарок" not in work and "ДР Ани" not in work
     assert 'value="work" checked' in work
@@ -573,7 +568,6 @@ async def test_month_and_day_on_one_page_filtered_by_list(site):
 
 async def test_events_carry_their_end_so_the_device_can_grey_them_out(site):
     """Past is the device's call (app.js): the server only says when each event ends."""
-    site.api.today = TODAY.isoformat()
     site.api.tasks = {1: task(id=1, title="Задача дня", due=iso(0))}
     site.api.events = [event(start=f"{iso(0)}T11:00+03:00", ends=f"{iso(0)}T11:30+03:00"),
                        event(id="d", title="Весь день", start=iso(0), ends=iso(1), all_day=True),
@@ -660,7 +654,6 @@ async def test_reminder_mode_shows_a_common_reminder_and_the_name_is_ours(site):
 
 
 async def test_move_to_tomorrow_is_offered_only_when_it_changes_something(site):
-    site.api.today = TODAY.isoformat()
     site.api.tasks = {1: task(id=1, title="Сегодня", due=iso(0)), 2: task(id=2, title="Завтрашняя", due=iso(1)),
                       3: task(id=3, title="Закрытая", status="done", due=iso(0),
                            closed_at="2026-11-01T00:00:00+00:00")}
@@ -721,7 +714,6 @@ def _group_of(page: str, title: str) -> str:
 
 
 async def test_waiting_sits_inside_its_time_group_after_what_to_do(site):
-    site.api.today = TODAY.isoformat()
     site.api.tasks = {
         1: task(id=1, title="Сделать сегодня", due=iso(0)),
         2: task(id=2, title="Жду ответа сегодня", status="waiting", due=iso(0), person="Олег"),

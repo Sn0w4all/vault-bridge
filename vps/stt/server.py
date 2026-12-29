@@ -3,7 +3,7 @@
 POST /transcribe {"name": "<file in FILES_DIR>"}
   200 {"text", "duration_s"} · 404 bad/missing name · 413 too long · 422 no audio track
   500/504 child failed / timed out
-One job at a time. The model lives only in the child process (see transcribe.py), so the
+One job at a time. The decoder gives way to TinyASR in the same child process, so the
 idle container stays small and the host's other services keep their memory.
 """
 from __future__ import annotations

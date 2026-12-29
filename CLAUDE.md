@@ -1,6 +1,6 @@
 # vault-bridge
 
-Telegram-группа с темами ↔ волт Obsidian, вики и теги на Codex CLI, голос через GigaAM, напоминания в Google Calendar, трекер задач.
+Telegram-группа с темами ↔ волт Obsidian, вики и теги на Codex CLI, голос через TinyASR INT4, напоминания в Google Calendar, трекер задач.
 Подробности: `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/migration-plan.md`, `docs/testing.md`.
 
 Выделен из `Sn0w4all/fde-course` (`project_3/`) 2026-11-01. Каталог всех проектов: `Sn0w4all/projects-hub`.
@@ -25,7 +25,7 @@ rsync -a --exclude .env --exclude '.env.*' --exclude .venv --exclude data --excl
 ssh root@185.224.208.129 'cd /opt/vault-bridge && bash ops/deploy.sh'
 ```
 
-Откат: `ops/rollback.sh` на сервере. Образы `stt` и `vault-sync` он не откатывает.
+Откат: `ops/rollback.sh` на сервере. Образы `stt` и `vault-sync` он не откатывает. Для STT см. [отдельный порядок](docs/architecture.md#сборка-и-откат-stt).
 
 ## Переключатели
 

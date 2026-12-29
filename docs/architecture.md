@@ -16,7 +16,7 @@
 |---|---|---|---|
 | Бот | VPS, контейнер `bridge` | приём сообщений, очередь, ответы, локальный API | `vps/bridge/handlers.py`, `db.py`, `api.py`, `tg.py` |
 | Отправка заметок | VPS, внутри бота | раз в сутки отправляет ваши заметки из папки волта в темы | `vps/bridge/publish.py`, `tg_format.py`, `canvas_text.py` |
-| Распознавание | VPS, контейнер `stt` | голос в текст (GigaAM), дочерний процесс на каждую запись | `vps/stt/`, `vps/bridge/stt.py` |
+| Распознавание | VPS, контейнер `stt` | TinyASR INT4, дочерний процесс на каждую запись | `vps/stt/`, `vps/bridge/stt.py` |
 | Напоминания | VPS, внутри бота | разбор текста через Claude Haiku, события Google Calendar | `vps/bridge/reminders.py`, `llm.py`, `gcal.py` |
 | Задачи | VPS, внутри бота | списки с кнопками и дайджест, разбор через Claude Haiku, копии в `TWH/Tasks` | `vps/bridge/tasks.py`, `taskfile.py`, `llm.py` |
 | Веб задач | VPS, контейнер `web`, тот же образ | задачи и календарь в браузере, тёмная тема «неоновое стекло», в шапке логотип T // W // H (буквы цветами палитры), на странице входа номер версии: «Сегодня», «Задачи», «Календарь». https://antonkg.duckdns.org:9444, вход по паролю, иконка вкладки `vps/web/favicon.svg`. Своих данных нет, всё меняет через API бота | `vps/web/` |
@@ -231,3 +231,13 @@ ssh root@<VPS> 'cd /opt/vault-bridge && bash ops/deploy.sh'
 | VPS | 1 vCPU, 961 МБ RAM, общий с VPN |
 
 Удаление сообщения в Telegram бот не видит, поэтому нужен `/del`. Переименованная заметка уходит новым постом. Удалённая в волте заметка остаётся в Telegram. Telegram на этом Mac доступен только через `sing-box`.
+
+### Сборка и откат STT
+
+Код STT в «vps/stt» собирает нативный TinyASR из фиксированной ревизии и проверяет хеши модели. Обычная команда из каталога «vps» — «docker compose build stt». На KG Rust лучше собирать вне сервера. BuildKit позволяет передать готовый файл, лицензию и проверенные распакованные веса через именованный контекст model-assets. Подкаталог assets контекста содержит tinyasr, LICENSE-tinyasr, en-ru-uk.tzf и silero_vad.onnx. Остальные слои собираются штатным Dockerfile.
+
+Перед переключением запустите образ с копиями OGG, лимитом 176 МиБ, отключённым swap и квотой 0,5 vCPU. Проверьте успешный POST /transcribe, время и отсутствие OOM. На живом KG меняйте только сервис stt через «docker compose up -d --no-deps --no-build stt». Из контейнера bridge проверьте http://stt:8099/health.
+
+При миграции с GigaAM снимок Compose сохранён на KG как «/opt/vault-bridge/docker-compose.pre-tinyasr.yml». Тег предыдущего образа — «vault-bridge-kg-stt:rehearsal». Для отката восстановите этот снимок поверх «docker-compose.yml» и выполните «docker compose up -d --no-deps --no-build stt» из «/opt/vault-bridge». Затем повторите проверку из bridge.
+
+Приёмка на KG 29.12.2026. Изолированный контейнер расшифровал 7 из 7 исходных OGG через POST /transcribe за 2,77–4,87 с на запись. Пиковая память cgroup достигла лимита 176 МиБ, swap cgroup остался 0, OOM и перезапусков не было. После переключения запрос из bridge к /health вернул 200. Идентификаторы контейнеров bridge, web и vault-sync совпали с исходными.
